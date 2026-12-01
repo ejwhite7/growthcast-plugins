@@ -79,7 +79,7 @@ npm test
   you have installed, after confirming costs. The plugin bundles no MCP servers and no credentials.
 - **Changelog workflow template.** `skills/changelog-automation/reference/changelog-workflow.yml` is a GitHub Actions
   template you copy into your own repo. It is not run by the plugin. Once installed there, it sends release notes to the
-  Anthropic API with your `ANTHROPIC_API_KEY` secret and opens a PR on your marketing site repo.
+  Claude API using an API key you store as an Actions secret in that repo, and opens a PR on your marketing site repo.
 - **No telemetry.** Nothing about you or your launches leaves your machine unless you trigger one of the actions above.
 
 ## License

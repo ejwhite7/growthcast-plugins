@@ -16,8 +16,8 @@
 	},
 	"product-release-checklist": {
 		"repo": "ejwhite7/product-release-checklist",
-		"sha": "b41223158c972aaa4e9a697f552e75e62b6a89f1",
-		"version": "0.8.4"
+		"sha": "17a834db81791597e8c4d54b53a5736c156720c2",
+		"version": "0.8.5"
 	},
 	"cpa-map": {
 		"repo": null,

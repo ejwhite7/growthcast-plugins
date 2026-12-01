@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.5
+- Changelog workflow template: the Claude API key is now the placeholder `YOUR_API_KEY`, which you point at an Actions secret in your own repo. The template no longer names or reads a key variable, and the plugin still reads no credentials.
+
 ## 0.8.4
 - Hosted checklist: opening a launch pulls its issue states back from Linear, so an issue closed there ticks the task off without a re-sync. The Linear card says so.
 
