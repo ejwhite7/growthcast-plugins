@@ -4,6 +4,27 @@ A Claude Code plugin with a local, visual planning studio for virtual events. It
 collect registrations, send email or SMS, fire webhooks, book platforms or touch a CMS, CRM, email or streaming tool.
 A separate effort is building the headless CMS; this plugin does not include or call it.
 
+## Install
+
+```
+/plugin marketplace add ejwhite7/growthcast-plugins
+/plugin install webinar-strategy@growthcast
+```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/webinar-strategy:open` | Open the studio at http://127.0.0.1:4731 |
+| `/webinar-strategy:plan <topic> [date]` | Plan a whole session in chat and write it to a file you load with **Import…** |
+| `/webinar-strategy:brief <export.json>` | Review an exported session against the readiness checks, and fill gaps in a copy |
+| `/webinar-strategy:rsvp-copy <topic>` | RSVP page copy in AIDA form, with outcomes |
+| `/webinar-strategy:tooling` | A crawl, walk or run tooling tier for the capabilities you need |
+
+The studio's data stays in your browser, so the chat commands work with session files: `tools/session.mjs new` writes a
+blank session export and `tools/session.mjs check <file>` runs the studio's own import and readiness checks on one. Both
+read and write only the file named.
+
 ## What's in the studio
 - **Why virtual events**: an interactive map (select, drag to pan, zoom, reset; arrow keys, `+`/`-`, `0`; a text outline for
   non-visual use) covering the engagement signal (live vs on-demand), formats, the before / during / after phases and the
@@ -120,5 +141,5 @@ Anything outward-facing (publishing, sending, scheduling, paying, connecting acc
 plugin and requires explicit approval from the owner. The skill (`skills/webinar-strategy`) tells Claude the same.
 
 ## Layout
-`.claude-plugin/plugin.json` · `commands/open.md` · `skills/webinar-strategy/SKILL.md` · `tools/studio.mjs` (static server) ·
+`.claude-plugin/plugin.json` · `commands/open.md` · `skills/webinar-strategy/SKILL.md` · `tools/studio.mjs` (static server) · `tools/session.mjs` (session files for chat) ·
 `studio/` (`model.mjs`, `store.mjs`, `content.mjs`, `exports.mjs`, `app.js`, HTML/CSS) · `test/`

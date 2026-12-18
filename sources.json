@@ -1,23 +1,23 @@
 {
 	"webinar-strategy": {
 		"repo": "ejwhite7/webinar-strategy",
-		"sha": "3257c963e1a36efacb6723ff997c24f932dc6c41",
-		"version": "0.1.0"
+		"sha": "c0e124be5dd6d8313a84be6ae268877d30ee8880",
+		"version": "0.2.0"
 	},
 	"gtm-positioning": {
 		"repo": "ejwhite7/gtm-positioning",
-		"sha": "097a1d1fc8fdd592e81cfb223f171eb4159edc78",
-		"version": "1.1.2"
+		"sha": "c1d7798084ce4788c28ac817f1bb0b47fc83319b",
+		"version": "1.2.0"
 	},
 	"paid-media-planner": {
 		"repo": "ejwhite7/paid-media-planner",
-		"sha": "5a7f5d169edf5beba56f424e913e73c4c9f8b3e9",
-		"version": "1.8.3"
+		"sha": "fbc8575e328a95d3b024ae27c8a74639dd16725f",
+		"version": "1.9.0"
 	},
 	"product-release-checklist": {
 		"repo": "ejwhite7/product-release-checklist",
-		"sha": "17a834db81791597e8c4d54b53a5736c156720c2",
-		"version": "0.8.5"
+		"sha": "dde56745057ac84d4774c46eb67d7bb585a9521f",
+		"version": "0.9.0"
 	},
 	"cpa-map": {
 		"repo": null,

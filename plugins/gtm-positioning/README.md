@@ -15,7 +15,7 @@ GrowthCast clients can also use the hosted version, the Positioning Wizard, in t
 ## Install in Claude Code
 
 ```text
-/plugin marketplace add ejwhite7/gtm-positioning
+/plugin marketplace add ejwhite7/growthcast-plugins
 /plugin install gtm-positioning@growthcast
 ```
 
@@ -25,6 +25,10 @@ GrowthCast clients can also use the hosted version, the Positioning Wizard, in t
 |---|---|
 | `/gtm-positioning:workshop` | Run the workshop in the terminal. Add a product and feature, or `next`, `status`, `copy`, or `gaps`. |
 | `/gtm-positioning:studio` | Open the local studio: a GrowthCast-branded screen for each stage. |
+| `/gtm-positioning:status` | Where the latest run stands: stages done, files, confidence, and what comes next. |
+| `/gtm-positioning:next` | Run the next stage of the latest run, then stop for your review. |
+| `/gtm-positioning:copy [format]` | Write ad or website copy from the run's positioning and ICP guidance. |
+| `/gtm-positioning:gaps` | Review the latest stage's evidence gaps and close them. |
 
 Outputs land in `output/positioning-workshop/<product-feature>/`, plus a shared `.claude/product-marketing-context.md`. Run state lives in `state.json` in the run folder, so you can resume later.
 
