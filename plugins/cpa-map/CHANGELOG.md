@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1 — 2026-12-18
+
+- **Fit to data fits the dots.** Fit to data and Show all now use the dots on the chart: campaigns or ad sets at those
+  levels, ads at the ad level (they used the matching ads, so a campaign view could zoom away from its campaigns).
+  Spend comes from dots with a CPA, so an ad with no conversions and a few cents of spend no longer pulls the axis
+  down to $1, and the y-axis fits the lowest and highest dot with a margin instead of always starting at $0.
+
 ## 0.6.0 — 2026-12-18
 
 - New commands that run the studio's Ask Claude requests from chat: `/cpa-map:accounts`, `/cpa-map:summary`,
