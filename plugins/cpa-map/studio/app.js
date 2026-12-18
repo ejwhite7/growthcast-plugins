@@ -366,16 +366,17 @@ function zoomTo(kind) {
 		// The dots on the chart now: campaigns or ad sets at those levels, ads at the ad level.
 		const ads = S.items ?? r.ads.filter(matches), ys = ads.map(yOf).filter((v) => v != null && v > 0);
 		if (!ads.length) return toast("No ads match the filters.");
+		// Spend from everything on the chart, the dots and the no-conversion marks in the strip above it (both sit at their
+		// spend), so nothing is left outside the view.
+		const xs = ads.map((a) => a.spend).filter((v) => v > 0);
+		if (!xs.length) return toast("No spend to fit to.");
+		const x = [Math.max(1, Math.min(...xs) / 1.15), Math.max(...xs) * 1.15];
 		if (kind === "fit") {
-			// Spend from the dots with a CPA: one with no conversions sits in the strip above the chart, and a few cents of
-			// spend there would pull the axis down to $1.
-			const plotted = ads.filter((a) => (yOf(a) ?? 0) > 0 && a.spend > 0), xs = (plotted.length ? plotted : ads).map((a) => a.spend).filter((v) => v > 0);
-			if (!xs.length) return toast("No spend to fit to.");
-			// Both ends of both axes hug the dots, with a margin so none sits on an edge.
+			// The y-axis hugs the dots at both ends, with a margin so none sits on an edge.
 			const lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi - lo) * 0.08 || hi * 0.1;
 			const y = !ys.length ? null : S.zoom.ylog ? [lo / 1.15, hi * 1.15] : [Math.max(0, lo - pad), hi + pad];
-			S.zoom = { ...S.zoom, x: [Math.max(1, Math.min(...xs) / 1.15), Math.max(...xs) * 1.15], y };
-		} else if (kind === "all") S.zoom = { ...S.zoom, x: null, y: ys.length ? [0, Math.max(...ys) * 1.05] : null };
+			S.zoom = { ...S.zoom, x, y };
+		} else if (kind === "all") S.zoom = { ...S.zoom, x, y: ys.length ? [S.zoom.ylog ? Math.min(...ys) / 1.15 : 0, Math.max(...ys) * 1.05] : null };
 	}
 	renderStage();
 }

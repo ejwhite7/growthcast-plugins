@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2 — 2026-12-18
+
+- **Fit to data and Show all keep everything in view.** The spend axis now spans every item on the chart, including
+  ads with no conversions (the marks in the strip above it), so none is left "outside this view". Show all no longer
+  drops ads under the $100 default left edge, and with Y log on it starts at the lowest CPA instead of near $1.
+
 ## 0.6.1 — 2026-12-18
 
 - **Fit to data fits the dots.** Fit to data and Show all now use the dots on the chart: campaigns or ad sets at those
