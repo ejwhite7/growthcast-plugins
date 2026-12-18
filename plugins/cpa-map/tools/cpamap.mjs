@@ -5,7 +5,7 @@
 // studio go to Claude with the user's next message (tools/context.mjs is the hook that reads them).
 // Local only: listens on 127.0.0.1 and answers only requests addressed to it.
 //
-// Usage: node tools/cpamap.mjs [serve] [--port 4731] [--open]
+// Usage: node tools/cpamap.mjs [serve] [--port 4740] [--open]
 //        node tools/cpamap.mjs accounts | raw <id> | build <id> [--name N] [--currency CAD] [--timezone TZ] [--live-days 30]
 //        node tools/cpamap.mjs summary <id> [--top 12] | export <id> [--out dir] [--chrome path] | path <id>
 //        Account ids: act_<digits> (Meta) or gads_<digits> (Google Ads). Every form takes --home <dir> to keep data
@@ -26,7 +26,7 @@ const studio = resolve(tools, "../studio");
 const args = process.argv.slice(2);
 const flag = (name, d) => (args.includes(name) ? args[args.indexOf(name) + 1] : d);
 const positional = args.filter((a, i) => !a.startsWith("--") && !(args[i - 1]?.startsWith("--") && args[i - 1] !== "--open"));
-let port = Number(flag("--port", 4731));
+let port = Number(flag("--port", 4740));
 let home, rawDir, accountsDir, reqPath;
 export function setHome(dir) {
 	home = resolve(dir);

@@ -5,7 +5,7 @@ description: Build and work the CPA Map, a local GrowthCast studio that plots ev
 
 # CPA Map
 
-The studio (`tools/cpamap.mjs`, http://127.0.0.1:4731) shows **accounts**: `~/.cpa-map/accounts/<account id>/ads.json`
+The studio (`tools/cpamap.mjs`, http://127.0.0.1:4740) shows **accounts**: `~/.cpa-map/accounts/<account id>/ads.json`
 (one record per ad, built from raw BlueAlpha results) plus `settings.json` (lines, thresholds, the user's tag overrides,
 manual calls and notes). Account ids are `act_<id>` for Meta and `gads_<customer id>` for Google Ads. The open studio
 polls both files and reloads within three seconds, so the user watches your changes land. `<tools>` below is the

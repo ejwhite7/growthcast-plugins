@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — 2026-12-18
+
+- New commands that run the studio's Ask Claude requests from chat: `/cpa-map:accounts`, `/cpa-map:summary`,
+  `/cpa-map:plan`, `/cpa-map:readout`, `/cpa-map:brief-creative`, `/cpa-map:check-tags` and `/cpa-map:explain`.
+- The studio moves to port 4740, so it no longer clashes with Virtual Event Strategy on 4731. Data in `~/.cpa-map/` is
+  unaffected.
+- Directory listing: `icon` and `documentationUrl` in plugin.json, and a README section on what the plugin runs and sends.
+
 ## 0.5.0 — 2026-12-18
 
 - **Two lines that close in on target.** The flat kill (1.5× target) and scale (0.7× target) lines are replaced by
