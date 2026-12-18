@@ -16,7 +16,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, ren
 import { dirname, extname, join, resolve } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { ACTION_LABEL, CONVERSION_LABEL, DEFAULT_SETTINGS, PLATFORMS, actionRows, analyse, buildGoogle, buildMeta, fmtMoney, mergeRows, normalizeSettings, okAccountId, platformOf, rowsOf, toCsv } from "../studio/model.mjs";
+import { ACTION_LABEL, CONVERSION_LABEL, DEFAULT_SETTINGS, PLATFORMS, actionRows, analyse, buildGoogle, buildMeta, cutLineAt, fmtMoney, mergeRows, normalizeSettings, okAccountId, platformOf, rowsOf, scaleLineAt, toCsv } from "../studio/model.mjs";
 import { actionPlanMarkdown, auditMarkdown } from "../studio/narrative.mjs";
 import { renderReport } from "../studio/report.mjs";
 import { renderSlides } from "../studio/slides.mjs";
@@ -131,7 +131,7 @@ export function summary(id, { top = 12 } = {}) {
 	return [
 		`Account: ${data.account.name} (${id}, ${PLATFORMS[r.platform].label}), ${cur}. Data window ${data.window.since ?? "lifetime"} → ${data.window.until}${r.platform === "meta" ? ' (Meta caps "maximum" at about 37 months)' : ""}. Live window: ${data.live.since ?? "?"} → ${data.live.until ?? "?"} (${data.live.days} days). Built ${data.builtAt}.`,
 		`Ads: ${data.ads.length} with any spend; ${r.ads.length} on the map (≥ ${m(settings.minSpend)}); ${r.ads.filter((a) => a.live).length} live. ${r.campaigns.length} campaigns, ${r.adsets.length} ${PLATFORMS[r.platform].level[1].toLowerCase()}s.`,
-		`Lines (${r.basis} basis, on ${CONVERSION_LABEL[r.primary]}s): account CPA ${m(r.lines.account)} · target ${m(r.lines.target)} (${Math.round(settings.targetPct * 100)}% under) · kill ${m(r.lines.kill)} (${settings.killMult}× target) · scale ${m(r.lines.scale)} (${settings.scaleMult}× target). AOV ${m(r.aov)}. Test budget ${m(r.testBudget)}.${r.secondary ? ` Secondary: ${CONVERSION_LABEL[r.secondary]} (account cost ${m(r.linesSecondary.account)}).` : ""}`,
+		`Lines (${r.basis} basis, on ${CONVERSION_LABEL[r.primary]}s): account CPA ${m(r.lines.account)} · target ${m(r.lines.target)} (${Math.round(settings.targetPct * 100)}% under) · cut and scale lines at ${Math.round(r.settings.confidence * 100)}% confidence, closing in on target as spend grows (at 5× target spend: scale under ${m(scaleLineAt(5 * r.lines.target, r.lines.target, r.settings.confidence))}, cut above ${m(cutLineAt(5 * r.lines.target, r.lines.target, r.settings.confidence))}). Spent after the cut line by live ads: ${m(r.ads.filter((a) => a.live && a.action === "kill").reduce((t, a) => t + (a.overspend ?? 0), 0))}. Test budget ${m(r.testBudget)}.${r.secondary ? ` Secondary: ${CONVERSION_LABEL[r.secondary]} (account cost ${m(r.linesSecondary.account)}).` : ""}`,
 		`Counts: ${Object.entries(r.counts).map(([k, v]) => `${v} ${ACTION_LABEL[k].toLowerCase()}`).join(", ")}.`,
 		...group("kill"), ...group("scale"), ...group("revive"),
 		`Files: data ${dataPath(id)}; settings ${settingsPath(id)} (overrides.<ad id> = {format, stage, oneOff}; decisions.<ad id> = kill|scale|revive|keep; notes). Exports: \`node "${join(tools, "cpamap.mjs")}" export ${id}\` (report.html, slides.html, slides.pdf, plan.md, readout.md, actions.csv).`,
@@ -140,7 +140,7 @@ export function summary(id, { top = 12 } = {}) {
 
 // The request the studio queues for Claude.
 export const KIND = {
-	actions: ["Write the action list", "Write the kill / scale / turn-back-on list for this account as a short memo the media buyer can act on today: for each ad, what to do, the numbers behind it, and the budget move (kills now; scale 20% at a time; revived ads at their last daily budget). Start from the generated plan (plan.md in the export) and improve it with judgement: flag anything the rules got wrong (one-offs, mis-tagged formats or stages) and fix the tags in settings.json."],
+	actions: ["Write the action list", "Write the kill / scale / turn-back-on list for this account as a short memo the media buyer can act on today: for each ad, what to do, the numbers behind it, and the budget move (cuts now; scale 5–15% at a time; revived ads at their last daily budget). Start from the generated plan (plan.md in the export) and improve it with judgement: flag anything the rules got wrong (one-offs, mis-tagged formats or stages) and fix the tags in settings.json."],
 	brief: ["Brief new creative", "Compare like with like: within each format, name the best and worst ads on the map and what separates them (hook, offer, stage, placement). Turn it into a creative brief for the next batch: which formats to make more of, which angles to retire, three concrete concepts per format worth producing. Keep it to one page."],
 	audit: ["Write the account readout", "Write the account audit / readout for this account as a document the client can read: what the account does now versus its history, where the spend sits, what the lines say, the spread inside each format and stage, paused winners, risks, and the plan for the next two weeks. Start from the generated readout (readout.md in the export) and add judgement, context from the campaign names, and anything BlueAlpha's MMM or incrementality tests say about this channel."],
 	retag: ["Check the tags", "Review the format and funnel stage tags on the ads listed (or all ads on the map when none are listed), which were guessed from names. Use the ad, ad set and campaign names, and BlueAlpha's platform tools if a creative needs checking. Write corrections into settings.json under overrides.<ad id> = { format, stage, oneOff } and tell the user how many you changed."],
@@ -157,7 +157,7 @@ function requestContext(r) {
 	return [
 		`CPA map request: ${KIND[r.kind][0]}`,
 		`Account: "${data.account.name}" (${id}, ${PLATFORMS[res.platform].label}). Studio: http://127.0.0.1:${port}/#${id}`,
-		`Lines: account CPA ${m(res.lines.account)} · target ${m(res.lines.target)} · kill ${m(res.lines.kill)} · scale ${m(res.lines.scale)} · ${res.ads.length} ads on the map: ${Object.entries(res.counts).map(([k, v]) => `${v} ${ACTION_LABEL[k].toLowerCase()}`).join(", ")}.`,
+		`Lines: account CPA ${m(res.lines.account)} · target ${m(res.lines.target)} · cut / scale lines ${Math.round(res.settings.confidence * 100)}% sure, closing in on target with spend · ${res.ads.length} ads on the map: ${Object.entries(res.counts).map(([k, v]) => `${v} ${ACTION_LABEL[k].toLowerCase()}`).join(", ")}.`,
 		...(r.filters ? [`Studio filters when asked: ${Object.entries(r.filters).filter(([, v]) => v !== "all" && v !== "" && v !== false).map(([k, v]) => `${k}=${v}`).join(", ") || "none"}`] : []),
 		...(picked.length ? [`Selected ads:`, ...picked.map((a) => `- ${a.name} [${a.id}] · ${a.campaignName} / ${a.adsetName} · ${a.format}/${a.stage} · ${a.live ? "live" : "not live"} · spend ${m(a.spend)} · ${a.conv} ${CONVERSION_LABEL[res.primary]}s · CPA ${a.cpa == null ? "—" : m(a.cpa)} · ${ACTION_LABEL[a.action]}: ${a.reason}`)] : []),
 		...(r.note ? [`Note from the user: ${r.note}`] : []),

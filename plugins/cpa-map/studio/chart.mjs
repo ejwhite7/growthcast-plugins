@@ -1,6 +1,8 @@
-// The map itself: an SVG scatter of every ad (log lifetime spend across, CPA or cost per secondary up) with the four
-// lines, drawn the same way in the studio, the HTML report and the slides. Pure: a string in, a string out.
-import { CONVERSION_LABEL, esc, fmtMoney } from "./model.mjs";
+// The map itself: an SVG scatter of every ad (log lifetime spend across, CPA or cost per secondary up) with the account
+// and target lines and the two curves that close in on target as spend grows: above the cut line an ad is
+// `confidence` sure to miss target, under the scale line as sure to beat it. Drawn the same way in the studio, the HTML
+// report and the slides. Pure: a string in, a string out.
+import { CONVERSION_LABEL, cutLineAt, esc, fmtMoney, scaleLineAt } from "./model.mjs";
 
 const niceStep = (raw) => {
 	const p = 10 ** Math.floor(Math.log10(raw || 1));
@@ -50,10 +52,44 @@ export function renderChart(result, currency, options = {}) {
 	// In view: inside the X range and not under the Y floor. Above the Y top goes to the off-chart strip, as always.
 	const inX = (a) => a.spend >= xmin && a.spend <= xmax;
 	const inY = (v) => v == null || v >= ymin;
+	const conf = L.confidence ?? s.confidence ?? 0.9, pct = `${Math.round(conf * 100)}%`;
 	const rules = (compact
-		? [["kill", `kill ${fmtMoney(L.kill, currency, 0)}`, L.kill], ["account", `account ${fmtMoney(L.account, currency, 0)}`, L.account], ["target", `target ${fmtMoney(L.target, currency, 0)}`, L.target], ["scale", `scale ${fmtMoney(L.scale, currency, 0)}`, L.scale]]
-		: [["kill", `kill line · ${s.killMult}× target`, L.kill], ["account", `account ${yName} ${fmtMoney(L.account, currency)}`, L.account], ["target", `target ${fmtMoney(L.target, currency)} · ${Math.round(s.targetPct * 100)}% under`, L.target], ["scale", `scale line · ${s.scaleMult}× target`, L.scale]]
+		? [["account", `account ${fmtMoney(L.account, currency, 0)}`, L.account], ["target", `target ${fmtMoney(L.target, currency, 0)}`, L.target]]
+		: [["account", `account ${yName} ${fmtMoney(L.account, currency)}`, L.account], ["target", `target ${fmtMoney(L.target, currency)}${s.targetMode === "cpa" ? "" : ` · ${Math.round(s.targetPct * 100)}% under`}`, L.target]]
 	).filter(([, , v]) => v > 0 && v <= ymax && v >= ymin);
+	// The two curves, sampled across the visible spend range in log steps.
+	const N = 96, xs = Array.from({ length: N + 1 }, (_, i) => 10 ** (lx0 + ((lx1 - lx0) * i) / N));
+	const curve = (f) => xs.map((x) => [x, f(x)]);
+	const cut = L.target > 0 ? curve((x) => cutLineAt(x, L.target, conf)) : [], scale = L.target > 0 ? curve((x) => scaleLineAt(x, L.target, conf)) : [];
+	const clampY = (v) => Math.min(Math.max(v, ymin), ymax);
+	const path = (pts) => {
+		// Keep the visible run; enter from the top (cut) or bottom (scale) edge where the curve comes into view.
+		const out = [];
+		pts.forEach(([x, v], i) => {
+			const inside = Number.isFinite(v) && v <= ymax && v >= ymin;
+			const prev = pts[i - 1];
+			if (inside && !out.length && prev) out.push([x, clampY(Number.isFinite(prev[1]) ? prev[1] : ymax)]);
+			if (inside) out.push([x, v]);
+		});
+		return out.map(([x, v], i) => `${i ? "L" : "M"}${X(x).toFixed(1)} ${Y(v).toFixed(1)}`).join("");
+	};
+	const cutPath = path(cut), scalePath = path(scale);
+	const zone = (pts, edge) => {
+		const vis = pts.filter(([, v]) => Number.isFinite(v));
+		if (!vis.length) return "";
+		const d = vis.map(([x, v], i) => `${i ? "L" : "M"}${X(x).toFixed(1)} ${Y(clampY(v)).toFixed(1)}`).join("");
+		return `${d}L${X(vis[vis.length - 1][0]).toFixed(1)} ${edge.toFixed(1)}L${X(vis[0][0]).toFixed(1)} ${edge.toFixed(1)}Z`;
+	};
+	const cutZone = zone(cut, m.t), scaleZone = zone(scale, m.t + ih);
+	const endOf = (pts) => [...pts].reverse().find(([, v]) => Number.isFinite(v) && v <= ymax && v >= ymin);
+	const curveLabels = [
+		cutPath && endOf(cut) ? ["kill", compact ? `cut · ${pct}` : `cut · ${pct} sure to miss`, endOf(cut)[1]] : null,
+		scalePath && endOf(scale) ? ["scale", compact ? `scale · ${pct}` : `scale · ${pct} sure to beat`, endOf(scale)[1]] : null,
+	].filter(Boolean);
+	// Right-hand labels, nudged apart so lines that have closed in on target stay readable.
+	const labels = [...rules, ...curveLabels].map(([k, label, v]) => ({ k, label, y: Y(v) + 4 })).sort((a, b) => a.y - b.y);
+	for (let i = 1; i < labels.length; i++) labels[i].y = Math.max(labels[i].y, labels[i - 1].y + 14);
+	for (let i = labels.length - 2; i >= 0; i--) if (labels[i + 1].y > m.t + ih + 4) labels[i].y = Math.min(labels[i].y, labels[i + 1].y - 14);
 	const color = (a) => (a.action === "kill" ? "var(--error)" : a.action === "scale" || a.action === "revive" ? "var(--good)" : a.action === "test" ? "var(--muted)" : "var(--line-2)");
 	const order = (a) => (shown(a) ? 1 : 0) + (a.id === selected ? 2 : 0);
 	const dots = [...pool].filter((a) => inX(a) && inY(yOf(a))).sort((a, b) => order(a) - order(b)).map((a) => {
@@ -65,6 +101,11 @@ export function renderChart(result, currency, options = {}) {
 			: `<circle class="mark" cx="${cx}" cy="${cy}" r="5.5" fill="${a.live ? c : "var(--card)"}" stroke="${a.live ? "var(--card)" : c}" stroke-width="${a.live ? 1.5 : 1.8}"/>`;
 		return `<g class="dot${dim ? " dim" : ""}${sel ? " sel" : ""}" data-id="${esc(a.id)}">${sel ? `<circle cx="${cx}" cy="${cy}" r="11" fill="none" stroke="${c}" stroke-width="2"/>` : ""}${mark}<circle class="hit" cx="${cx}" cy="${cy}" r="10" fill="transparent"/></g>`;
 	}).join("");
+	// Spend after the data said cut: from where a live cut ad crossed the cut line (at today's CPA) to where it is now.
+	const late = pool.filter((a) => a.live && a.zone === "cut" && a.overspend > 0 && a.crossedAt && shown(a) && inX(a) && yOf(a) != null && yOf(a) <= ymax && yOf(a) >= ymin && (y === "cps") === !!a.gradeBySecondary).map((a) => {
+		const x0 = X(Math.max(a.crossedAt, xmin)), x1 = X(a.spend), cy = Y(yOf(a));
+		return x1 - x0 > 8 ? `<g class="late"><line x1="${x0.toFixed(1)}" x2="${(x1 - 7).toFixed(1)}" y1="${cy.toFixed(1)}" y2="${cy.toFixed(1)}"/><line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${(cy - 4).toFixed(1)}" y2="${(cy + 4).toFixed(1)}"/></g>` : "";
+	}).join("");
 	const outside = pool.filter((a) => shown(a) && !(inX(a) && inY(yOf(a)))).length;
 	return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(options.title ?? `Every ad: lifetime spend against ${yName}`)}" data-xmin="${xmin}" data-xmax="${xmax}" data-ymin="${ymin}" data-ymax="${ymax}" data-ylog="${ylog ? 1 : 0}" data-plot="${m.l},${m.t},${iw},${ih}" data-outside="${outside}">
 <g class="grid">${ticksY.map((v) => `<line x1="${m.l}" x2="${m.l + iw}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`).join("")}${ticksX.map((v) => `<line y1="${m.t}" y2="${m.t + ih}" x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}"/>`).join("")}</g>
@@ -72,7 +113,11 @@ export function renderChart(result, currency, options = {}) {
 <text class="strip-label" x="${m.l}" y="${m.t - 24}">off the chart ↑ (no ${esc(CONVERSION_LABEL[y === "cps" ? result.secondary : result.primary])}s, or above ${esc(fmtMoney(ymax, currency, 0))})${outside ? ` · ${outside} outside this view` : ""}</text>
 <g class="axis">${ticksX.map((v) => `<text x="${X(v).toFixed(1)}" y="${H - 14}" text-anchor="middle">${esc(shortMoney(v, currency))}</text>`).join("")}${ticksY.map((v) => `<text x="${m.l - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${esc(fmtMoney(v, currency, ymax - ymin < 20 ? 2 : 0))}</text>`).join("")}</g>
 <text class="axis-name" x="${m.l + iw / 2}" y="${H - 1}" text-anchor="middle">lifetime spend (log)${ylog ? ` · ${esc(yName)} (log)` : ""}</text>
-${rules.map(([k, label, v]) => `<line class="rule ${k}" x1="${m.l}" x2="${m.l + iw}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="rule-label ${k}" x="${m.l + iw + 8}" y="${(Y(v) + 4).toFixed(1)}">${esc(label)}</text>`).join("")}
+<path class="zone kill" d="${cutZone}"/><path class="zone scale" d="${scaleZone}"/>
+${rules.map(([k, , v]) => `<line class="rule ${k}" x1="${m.l}" x2="${m.l + iw}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`).join("")}
+${cutPath ? `<path class="curve kill" d="${cutPath}"/>` : ""}${scalePath ? `<path class="curve scale" d="${scalePath}"/>` : ""}
+${labels.map((l) => `<text class="rule-label ${l.k}" x="${m.l + iw + 8}" y="${l.y.toFixed(1)}">${esc(l.label)}</text>`).join("")}
+${late}
 ${dots}
 </svg>`;
 }
@@ -87,8 +132,13 @@ svg.chart .strip-label, svg.chart .axis-name { font-size: 11px; fill: var(--mute
 svg.chart .rule { stroke-dasharray: 6 5; stroke-width: 1.5; }
 svg.chart .rule.account { stroke: var(--muted); stroke-dasharray: 2 4; }
 svg.chart .rule.target { stroke: var(--fg); }
-svg.chart .rule.kill { stroke: var(--error); }
-svg.chart .rule.scale { stroke: var(--good); }
+svg.chart .curve { fill: none; stroke-width: 2.2; }
+svg.chart .curve.kill { stroke: var(--error); }
+svg.chart .curve.scale { stroke: var(--good); }
+svg.chart .zone { stroke: none; pointer-events: none; }
+svg.chart .zone.kill { fill: var(--error); opacity: .07; }
+svg.chart .zone.scale { fill: var(--good); opacity: .07; }
+svg.chart .late line { stroke: var(--error); stroke-width: 1.5; opacity: .75; }
 svg.chart .rule-label { font-size: 12px; font-weight: 600; font-family: var(--mono); }
 svg.chart .rule-label.kill { fill: var(--error); }
 svg.chart .rule-label.scale { fill: var(--good); }
@@ -103,6 +153,7 @@ svg.chart .dot.dim { opacity: .14; pointer-events: none; }
 .legend i.scale { border-color: var(--good); background: var(--good); }
 .legend i.hollow { background: var(--card); }
 .legend i.hollow.scale { border-color: var(--good); }
+.legend i.late { border: 0; background: none; border-radius: 0; width: auto; height: auto; color: var(--error); font-style: normal; }
 .legend i.x { border: 0; background: none; border-radius: 0; width: auto; height: auto; color: var(--error); font-style: normal; font-weight: 700; }
 `;
-export const LEGEND_HTML = `<div class="legend"><span><i class="kill"></i>Kill</span><span><i class="scale"></i>Scale</span><span><i class="hollow scale"></i>Revive (turn back on)</span><span><i></i>Hold / testing, live</span><span><i class="hollow"></i>Not live</span><span><i class="x">×</i>Off the chart</span></div>`;
+export const LEGEND_HTML = `<div class="legend"><span><i class="kill"></i>Cut</span><span><i class="scale"></i>Scale</span><span><i class="hollow scale"></i>Revive (turn back on)</span><span><i></i>Watch / testing, live</span><span><i class="late">⊢</i>Spend after it crossed the cut line</span><span><i class="hollow"></i>Not live</span><span><i class="x">×</i>Off the chart</span></div>`;

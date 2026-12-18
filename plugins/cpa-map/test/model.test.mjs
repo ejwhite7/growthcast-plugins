@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionCount, actionRows, analyse, buildGoogle, buildMeta, compareGroups, mergeRows, rollup, rowsOf, tagFormat, tagGoogleFormat, tagStage, toCsv } from "../studio/model.mjs";
+import { actionCount, actionRows, analyse, buildGoogle, buildMeta, callFor, compareGroups, cutCrossedAt, cutLineAt, mergeRows, poissonAtLeast, poissonAtMost, rollup, rowsOf, scaleLineAt, sureVsTarget, tagFormat, tagGoogleFormat, tagStage, toCsv } from "../studio/model.mjs";
 import { actionPlanMarkdown, auditMarkdown, narrative } from "../studio/narrative.mjs";
 import { renderChart } from "../studio/chart.mjs";
 import { renderReport } from "../studio/report.mjs";
@@ -44,14 +44,14 @@ test("mergeRows sums split windows per ad", () => {
 });
 
 const metaFixture = () => {
-	// Live window: 2,000 spend, 10 purchases -> account CPA 200, target 170, kill 255, scale 119.
+	// Live window: 2,000 spend, 10 purchases -> account CPA 200, target 170. Calls are 90%-confidence tests against 170.
 	const lifetime = [
-		row("kill", "Video A", 3000, 5), // CPA 600, live, past test budget -> kill
-		row("scale", "Video B", 2000, 40), // CPA 50 -> scale
-		row("hold", "Static C", 2000, 11), // CPA 182 -> hold
+		row("kill", "Video A", 3000, 5), // CPA 600: 5 purchases where target expects 17.6 -> above the cut line -> cut
+		row("scale", "Video B", 2000, 40), // CPA 50: 40 where target expects 11.8 -> under the scale line -> scale
+		row("hold", "Static C", 2000, 11), // CPA 182, between the lines, past the test budget -> watch
 		row("test", "Static D", 150, 1), // CPA 150, between the lines, under the test budget -> test
-		row("nopurch", "Static E", 900, 0), // live, zero purchases, > half AOV (80/2=40) -> kill
-		row("revive", "Carousel F", 1000, 12, 0, { campaign_id: "c2", campaign_name: "[US] RT | Visitors", adset_id: "as2", adset_name: "Visitors 30d" }), // not live, CPA 83 < scale -> revive
+		row("nopurch", "Static E", 900, 0), // live, zero purchases on 5.3× target: e^-5.3 < 10% -> cut
+		row("revive", "Carousel F", 1000, 12, 0, { campaign_id: "c2", campaign_name: "[US] RT | Visitors", adset_id: "as2", adset_name: "Visitors 30d" }), // not live, 12 where 5.9 expected -> revive
 		row("promo", "BFCM Promo Video", 1000, 12), // one-off -> off
 		row("tiny", "Static G", 50, 1), // under min spend -> hidden
 	];
@@ -70,8 +70,15 @@ test("analyse (Meta) draws the lines and calls kill / scale / revive / test / ho
 	assert.equal(r.hidden, 1);
 	assert.equal(Math.round(r.lines.account), 200);
 	assert.equal(Math.round(r.lines.target), 170);
-	assert.equal(Math.round(r.lines.kill), 255);
-	assert.equal(Math.round(r.lines.scale), 119);
+	assert.equal(r.lines.confidence, 0.9);
+	const k = r.ads.find((a) => a.id === "kill");
+	assert.equal(k.zone, "cut");
+	assert.ok(k.cpa > k.cutAt && k.cutAt > r.lines.target, "a cut ad sits above the cut line, which sits above target");
+	assert.ok(k.overspend > 0 && k.crossedAt < k.spend, "it crossed the cut line before today's spend");
+	assert.match(k.reason, /90% sure it never reaches the \$170\.00 target/);
+	const sc = r.ads.find((a) => a.id === "scale");
+	assert.ok(sc.cpa < sc.scaleAt && sc.scaleAt < r.lines.target);
+	assert.match(sc.reason, /5–15%/);
 	const by = Object.fromEntries(r.ads.map((a) => [a.id, a.action]));
 	assert.deepEqual(by, { kill: "kill", scale: "scale", hold: "hold", test: "test", nopurch: "kill", revive: "revive", promo: "off" });
 	assert.equal(r.campaigns.length, 2);
@@ -118,17 +125,22 @@ test("narrative, report and slides render from the analysis", () => {
 	const data = metaFixture();
 	const r = analyse(data, {});
 	const n = narrative(r, data);
-	assert.match(n.headline, /T: 2 kills, 1 ad to scale, 1 paused winner/);
+	assert.match(n.headline, /T: 2 ads to cut, 1 ad to scale, 1 paused winner/);
 	assert.equal(n.plan.sections[0].groups.length, 1, "kills grouped by campaign");
 	const plan = actionPlanMarkdown(r, data);
-	assert.match(plan, /## 1\. Kill \(2\)/);
+	assert.match(plan, /## 1\. Cut \(2\)/);
+	assert.match(plan, /\+5–15% budget/);
+	assert.match(auditMarkdown(r, data), /90% confidence bounds around target/);
 	assert.match(plan, /- \[ \] \*\*Pause\*\* · Video A/);
 	const audit = auditMarkdown(r, data);
 	assert.match(audit, /## Like with like: formats/);
 	assert.match(audit, /\| Video \|/);
 	const svg = renderChart(r, "USD", { shown: (a) => a.live, hideOthers: true });
 	assert.equal((svg.match(/class="dot/g) || []).length, 5, "hidden ads are not drawn");
-	assert.match(svg, /kill line/);
+	assert.match(svg, /class="curve kill"/);
+	assert.match(svg, /class="curve scale"/);
+	assert.match(svg, /cut · 90% sure to miss/);
+	assert.match(svg, /class="late"/, "spend after the cut is drawn for the live cut ad");
 	const html = renderReport(r, data, { tokens: ":root{}" });
 	assert.match(html, /<title>T · CPA map<\/title>/);
 	assert.match(html, /Action plan: this week/);
@@ -155,18 +167,17 @@ test("stage goals: fixed target CPA, campaign stage assignment, per-stage basis 
 	const data = metaFixture();
 	const fixed = analyse(data, { targetMode: "cpa", targetCpa: 100 });
 	assert.equal(fixed.lines.target, 100);
-	assert.equal(fixed.lines.kill, 150);
+	assert.equal(Math.round(cutLineAt(1000, fixed.lines.target)), 179, "the cut line follows the fixed target");
 	const r = analyse(data, { campaignStages: { c2: "tof" }, overrides: { revive: { stage: "bof" } } });
 	assert.equal(r.campaigns.find((c) => c.id === "c2").stage, "tof", "campaign assignment beats the name tag");
 	assert.equal(r.ads.find((a) => a.id === "revive").stage, "bof", "a per-ad override still wins");
 	const r2 = analyse(data, { campaignStages: { c1: "bof" }, stages: { bof: { basis: "primary", target: 60 } } });
 	assert.equal(r2.stageLines.bof.target, 60);
-	assert.equal(r2.stageLines.bof.kill, 90);
 	assert.equal(r2.stageLines.bof.custom, true);
 	assert.equal(r2.stageLines.tof.custom, false);
 	const hold = r2.ads.find((a) => a.id === "hold");
 	assert.equal(hold.stage, "bof");
-	assert.equal(hold.action, "kill", "CPA 182 is above the stage's own kill line of 90");
+	assert.equal(hold.action, "kill", "11 purchases on 2,000 is far above the cut line for a 60 target");
 	assert.equal(analyse(data, {}).ads.find((a) => a.id === "hold").action, "hold");
 });
 
@@ -246,4 +257,46 @@ test("Google conversion actions: each ad keeps its per-action counts; settings.g
 	assert.equal(ph.ads[0].conversions.complete_registration, 9);
 	assert.equal(ph.ads[0].cpa, 100);
 	assert.deepEqual(ph.actionsCounted, ["Purchase (PH click ID)", "Sign-up (PH click ID)"]);
+});
+
+test("the lines: exact Poisson bounds, wide at low spend, closing in on target as spend grows", () => {
+	assert.equal(poissonAtMost(2, 5).toFixed(5), "0.12465");
+	assert.equal(poissonAtLeast(3, 1).toFixed(5), "0.08030");
+	const T = 100;
+	assert.equal(cutLineAt(T, T), Infinity, "at 1× target spend nothing can be cut yet");
+	assert.equal(cutLineAt(2 * T, T), Infinity);
+	assert.ok(Number.isFinite(cutLineAt(2.31 * T, T)), "zero sales past target × ln 10 is a cut");
+	let prevCut = Infinity, prevScale = 0;
+	for (const k of [3, 5, 10, 20, 50, 100, 1000]) {
+		const c = cutLineAt(k * T, T), s = scaleLineAt(k * T, T);
+		assert.ok(c < prevCut && c > T, `cut line falls toward target at ${k}×`);
+		assert.ok(s > prevScale && s < T, `scale line rises toward target at ${k}×`);
+		prevCut = c; prevScale = s;
+	}
+	assert.ok(cutLineAt(1000 * T, T) / T < 1.05 && scaleLineAt(1000 * T, T) / T > 0.95, "they close in on target");
+	assert.ok(cutLineAt(10 * T, T, 0.95) > cutLineAt(10 * T, T, 0.8), "more confidence, wider lines");
+	// An ad exactly on the cut line is 90% sure to miss.
+	const c = cutLineAt(10 * T, T);
+	assert.ok(Math.abs(sureVsTarget(10 * T, (10 * T) / c, T).above - 0.9) < 1e-6);
+	assert.equal(cutCrossedAt(500, 0, T).toFixed(2), "230.26", "zero sales: crossed at target × ln 10");
+	assert.equal(cutCrossedAt(100, 1, T), null, "not on the cut side");
+});
+
+test("calls: one sale can't scale, between the lines is watch, past the cut line reports the spend after it", () => {
+	const base = { live: true, target: 100, testBudget: 300, minRevive: 3, unit: "purchase", cur: "USD" };
+	const one = callFor({ ...base, n: 1, spend: 5 });
+	assert.equal(one.zone, "scale", "1 sale on $5 is under the scale line");
+	assert.equal(one.action, "test", "but one sale isn't enough to scale");
+	assert.match(one.reason, /one sale can swing a CPA/);
+	assert.equal(callFor({ ...base, n: 3, spend: 40 }).action, "scale");
+	const mid = callFor({ ...base, n: 8, spend: 1000 });
+	assert.equal(mid.zone, "between");
+	assert.equal(mid.action, "hold");
+	assert.match(mid.reason, /keep spending and watch/);
+	const late = callFor({ ...base, n: 2, spend: 2000 });
+	assert.equal(late.action, "kill");
+	assert.ok(late.overspend > 1000, "kept spending long after the data said cut");
+	assert.match(late.reason, /kept spending \$[\d,]+ after it crossed/);
+	assert.equal(callFor({ ...base, live: false, n: 3, spend: 40 }).action, "revive");
+	assert.equal(callFor({ ...base, n: 3, spend: 40, manual: "keep" }).action, "hold");
 });

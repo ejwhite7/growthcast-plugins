@@ -1,6 +1,6 @@
 // Shared model for the CPA map: turns raw Meta or Google Ads rows into one record per ad, tags format and funnel
-// stage, draws the four lines (account CPA, target, kill, scale) and decides kill / scale / revive / test / hold for
-// every ad. Used by the CLI and server (Node), by the studio (browser) and by the hosted service, so it imports nothing.
+// stage, draws the lines (account CPA, target, and the cut and scale lines that close in on target as spend grows) and
+// decides kill / scale / revive / test / hold for every ad. Used by the CLI and server (Node), by the studio (browser) and by the hosted service, so it imports nothing.
 
 export const SCHEMA = 2;
 export const PLATFORMS = {
@@ -11,7 +11,7 @@ export const FORMAT_LABEL = { video: "Video", static: "Static", carousel: "Carou
 export const STAGES = ["tof", "mof", "bof", "unknown"];
 export const STAGE_LABEL = { tof: "TOF", mof: "MOF", bof: "BOF", unknown: "Untagged" };
 export const ACTIONS = ["kill", "scale", "revive", "test", "hold", "off"];
-export const ACTION_LABEL = { kill: "Kill", scale: "Scale", revive: "Revive", test: "Testing", hold: "Hold", off: "Not live" };
+export const ACTION_LABEL = { kill: "Cut", scale: "Scale", revive: "Revive", test: "Testing", hold: "Watch", off: "Not live" };
 // Conversions the map understands. "conversion" is Google's primary-conversion total (every action marked primary).
 export const CONVERSIONS = ["purchase", "add_to_cart", "initiate_checkout", "complete_registration", "lead", "conversion"];
 export const CONVERSION_LABEL = { purchase: "purchase", add_to_cart: "add-to-cart", initiate_checkout: "checkout", complete_registration: "sign-up", lead: "lead", conversion: "conversion" };
@@ -20,15 +20,15 @@ export const okAccountId = (id) => (/^act_\d{3,20}$/.test(id ?? "") || /^gads_\d
 
 export const DEFAULT_SETTINGS = Object.freeze({
 	targetPct: 0.15, // target CPA this far under the current blended account CPA
-	killMult: 1.5, // kill line = killMult × target
-	scaleMult: 0.7, // scale line = scaleMult × target
+	confidence: 0.9, // how sure the cut and scale lines are: above the cut line, this sure the ad never reaches target
+	minScaleConversions: 2, // conversions an ad needs before it is scaled: one sale swings a CPA all over the place
 	capMult: 5, // ads with CPA above capMult × target are drawn off the chart
 	minSpend: 100, // lifetime spend needed to be on the map at all
 	liveDays: 30, // "live" = spent anything in this many days
 	cpaBasis: "live", // "live": blended CPA over the live window; "lifetime": over everything pulled
 	primary: "", // the conversion CPA is measured on; "" = purchase on Meta, Google's primary conversions on Google
 	secondary: "", // the cheaper, earlier conversion (add-to-cart) for TOF grading; "" = pick the best available
-	testBudget: 0, // spend under which a live ad is still testing; 0 = 3 × target CPA
+	testBudget: 0, // spend under which a live ad between the lines is still testing; 0 = 3 × target CPA
 	aov: 0, // average order value; 0 = conversion value ÷ conversions across the account
 	minRevivePurchases: 3,
 	gradeTofBySecondary: false, // step 8: judge TOF ads on cost per secondary conversion
@@ -271,11 +271,11 @@ export function buildGoogle({ account, lifetime, live = [], last7 = [], conversi
 
 export const normalizeSettings = (s) => {
 	const out = { ...DEFAULT_SETTINGS, ...(s && typeof s === "object" ? s : {}) };
-	for (const k of ["targetPct", "killMult", "scaleMult", "capMult", "minSpend", "liveDays", "testBudget", "aov", "minRevivePurchases"]) out[k] = Math.max(0, num(out[k]));
+	for (const k of ["targetPct", "confidence", "minScaleConversions", "capMult", "minSpend", "liveDays", "testBudget", "aov", "minRevivePurchases"]) out[k] = Math.max(0, num(out[k]));
 	if (!(out.targetPct > 0 && out.targetPct < 1)) out.targetPct = DEFAULT_SETTINGS.targetPct;
-	if (!(out.killMult > 1)) out.killMult = DEFAULT_SETTINGS.killMult;
-	if (!(out.scaleMult > 0 && out.scaleMult < 1)) out.scaleMult = DEFAULT_SETTINGS.scaleMult;
-	if (!(out.capMult > out.killMult)) out.capMult = Math.max(DEFAULT_SETTINGS.capMult, out.killMult + 1);
+	if (!(out.confidence >= 0.5 && out.confidence <= 0.995)) out.confidence = DEFAULT_SETTINGS.confidence;
+	out.minScaleConversions = Math.max(1, Math.round(out.minScaleConversions || DEFAULT_SETTINGS.minScaleConversions));
+	if (!(out.capMult >= 1.5)) out.capMult = DEFAULT_SETTINGS.capMult;
 	if (out.primary && !CONVERSIONS.includes(out.primary)) out.primary = "";
 	if (out.secondary && !CONVERSIONS.includes(out.secondary)) out.secondary = "";
 	out.cpaBasis = out.cpaBasis === "lifetime" ? "lifetime" : "live";
@@ -306,22 +306,113 @@ export function pickSecondary(ads, primary) {
 	return ["add_to_cart", "initiate_checkout", "complete_registration", "lead", "purchase"].find((t) => t !== primary && total(ads, t) > 0) ?? "";
 }
 
-// The playbook's call for one thing with a spend, a metric and a count, against a set of lines. Shared by ads and
-// by the campaign / ad set rollups. `paused` names what is paused above or at it ("campaign", "ad set", "ad").
-export function callFor({ live, paused = "", n, metric, L, spend, aov, testBudget, oneOff, minRevive, unit, cur, manual = "" }) {
-	if (manual === "keep") return [live ? "hold" : "off", "Kept by hand"];
-	if (manual && ACTIONS.includes(manual)) return [manual, "Called by hand"];
+// --- The lines ---
+// Conversions arrive roughly as a Poisson process: an ad whose true CPA is exactly the target, after spend S, expects
+// λ = S / target conversions. The cut line is where seeing this few conversions would happen less than (1 − confidence)
+// of the time if the ad were really on target, so above it you are `confidence` sure it never gets there; the scale
+// line is the same on the other side. Both are exact (regularized incomplete gamma), continuous in the conversion count
+// (Google reports fractions), wide at low spend where one sale swings the CPA, and close in on target as spend grows.
+const LANCZOS = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+function gammaln(x) {
+	let y = x, tmp = x + 5.5, ser = 1.000000000190015;
+	tmp -= (x + 0.5) * Math.log(tmp);
+	for (const c of LANCZOS) ser += c / ++y;
+	return -tmp + Math.log((2.5066282746310005 * ser) / x);
+}
+// Regularized lower incomplete gamma P(a, x).
+export function gammaP(a, x) {
+	if (x <= 0) return 0;
+	if (a <= 0) return 1;
+	const lead = -x + a * Math.log(x) - gammaln(a);
+	if (x < a + 1) {
+		let ap = a, del = 1 / a, sum = del;
+		for (let i = 0; i < 500; i++) {
+			del *= x / ++ap;
+			sum += del;
+			if (Math.abs(del) < Math.abs(sum) * 1e-12) break;
+		}
+		return Math.min(1, sum * Math.exp(lead));
+	}
+	let b = x + 1 - a, c = 1 / 1e-300, d = 1 / b, h = d;
+	for (let i = 1; i < 500; i++) {
+		const an = -i * (i - a);
+		b += 2;
+		d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300;
+		c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300;
+		d = 1 / d;
+		const del = d * c;
+		h *= del;
+		if (Math.abs(del - 1) < 1e-12) break;
+	}
+	return Math.max(0, 1 - Math.exp(lead) * h);
+}
+// P(N ≤ n) and P(N ≥ n) for N ~ Poisson(λ), extended to real n.
+export const poissonAtMost = (n, lambda) => (lambda <= 0 ? 1 : n < 0 ? 0 : 1 - gammaP(n + 1, lambda));
+export const poissonAtLeast = (n, lambda) => (n <= 0 ? 1 : lambda <= 0 ? 0 : gammaP(n, lambda));
+// How sure we are that an ad with `n` conversions on `spend` is above (misses) or below (beats) `target`.
+export function sureVsTarget(spend, n, target) {
+	if (!(target > 0) || !(spend > 0)) return { above: 0, below: 0 };
+	const lambda = spend / target;
+	return { above: 1 - poissonAtMost(n, lambda), below: n > 0 ? 1 - poissonAtLeast(n, lambda) : 0 };
+}
+const bisect = (f, lo, hi, iter = 60) => {
+	for (let i = 0; i < iter; i++) {
+		const mid = (lo + hi) / 2;
+		if (f(mid)) hi = mid;
+		else lo = mid;
+	}
+	return (lo + hi) / 2;
+};
+// The CPA of the cut line at a spend: Infinity until even zero conversions would be a cut (spend ≥ target × ln(1/α)).
+export function cutLineAt(spend, target, confidence = DEFAULT_SETTINGS.confidence) {
+	const alpha = 1 - confidence, lambda = spend / target;
+	if (!(target > 0) || !(spend > 0) || poissonAtMost(0, lambda) > alpha) return Infinity;
+	// The largest n with P(N ≤ n) ≤ α; P(N ≤ n) rises with n.
+	const n = bisect((x) => poissonAtMost(x, lambda) > alpha, 0, lambda + 1);
+	return n > 0 ? spend / n : Infinity;
+}
+// The CPA of the scale line at a spend: starts at 0 and rises to target.
+export function scaleLineAt(spend, target, confidence = DEFAULT_SETTINGS.confidence) {
+	const alpha = 1 - confidence, lambda = spend / target;
+	if (!(target > 0) || !(spend > 0)) return 0;
+	// The smallest n with P(N ≥ n) ≤ α; P(N ≥ n) falls with n.
+	const n = bisect((x) => poissonAtLeast(x, lambda) <= alpha, 0, lambda + 10 * Math.sqrt(lambda) + 10);
+	return n > 0 ? spend / n : 0;
+}
+// Where an ad on the cut side crossed the cut line, holding its CPA where it is now: the spend at which its sales
+// first said "cut". Everything spent after that is spend after the data said cut.
+export function cutCrossedAt(spend, n, target, confidence = DEFAULT_SETTINGS.confidence) {
+	const alpha = 1 - confidence;
+	if (!(target > 0) || !(spend > 0)) return null;
+	if (poissonAtMost(n, spend / target) > alpha) return null;
+	if (n <= 0) return target * Math.log(1 / alpha);
+	const cpa = spend / n;
+	return bisect((x) => poissonAtMost(x / cpa, x / target) <= alpha, 0, spend);
+}
+
+// The call for one thing with a spend, a conversion count and a target. Shared by ads and by the campaign / ad set
+// rollups. `paused` names what is paused above or at it ("campaign", "ad set", "ad").
+export function callFor({ live, paused = "", n, spend, target, confidence = DEFAULT_SETTINGS.confidence, minScale = DEFAULT_SETTINGS.minScaleConversions, testBudget, oneOff, minRevive, unit, cur, manual = "" }) {
+	const sure = sureVsTarget(spend, n, target), pct = `${Math.round(confidence * 100)}%`, t = fmtMoney(target, cur);
+	const cutSide = sure.above >= confidence, scaleSide = sure.below >= confidence;
+	const zone = cutSide ? "cut" : scaleSide ? "scale" : "between";
+	const crossed = cutSide ? cutCrossedAt(spend, n, target, confidence) : null;
+	const overspend = crossed != null ? Math.max(0, spend - crossed) : 0;
+	const out = (action, reason) => ({ action, reason, zone, sure, overspend, crossedAt: crossed });
+	if (manual === "keep") return out(live ? "hold" : "off", "Kept by hand");
+	if (manual && ACTIONS.includes(manual)) return out(manual, "Called by hand");
 	if (live) {
-		if (n === 0 && aov && spend > 0.5 * aov) return ["kill", `No ${unit}s after ${fmtMoney(spend, cur)} (more than half the AOV)`];
-		if (metric != null && metric > L.kill && spend > testBudget) return ["kill", `Above the kill line with ${fmtMoney(spend, cur)} spent, past the test budget`];
-		if (metric != null && metric <= L.scale) return ["scale", "Under the scale line: raise budget 20% at a time, add variants and placements, stop when it crosses target"];
-		if (spend <= testBudget) return ["test", "Inside the test budget: leave it to gather data"];
-		return ["hold", "Between the scale and kill lines"];
+		const late = overspend > 0.05 * spend ? `; it kept spending ${fmtMoney(overspend, cur)} after it crossed` : "";
+		if (cutSide) return out("kill", `${n ? `Above the cut line: CPA ${fmtMoney(spend / n, cur)}` : `No ${unit}s after ${fmtMoney(spend, cur)}`}, ${pct} sure it never reaches the ${t} target. Cut it${late}`);
+		if (scaleSide && n >= minScale) return out("scale", `Under the scale line: ${pct} sure it beats the ${t} target. Raise the budget 5–15% at a time; stop when CPA crosses target`);
+		if (scaleSide) return out(spend <= testBudget ? "test" : "hold", `Under the scale line on ${fmtInt(n)} ${unit}${n === 1 ? "" : "s"}: one sale can swing a CPA, so wait for ${fmtInt(minScale)} before scaling`);
+		if (spend <= testBudget) return out("test", "Between the lines, inside the test budget: keep spending and watch");
+		return out("hold", "Between the lines: keep spending and watch; they close in on target as sales come in");
 	}
 	const where = paused ? ` (${paused} paused)` : "";
-	if (n >= minRevive && metric != null && metric <= L.scale && !oneOff) return ["revive", `Paused winner: ${n} ${unit}s under the scale line${where}`];
-	if (n >= minRevive && metric != null && metric <= L.scale && oneOff) return ["off", `Under the scale line but looks like a one-off (promo or launch)${where}`];
-	return ["off", paused ? `Not delivering: ${paused} paused` : "Not live"];
+	if (n >= minRevive && scaleSide && !oneOff) return out("revive", `Paused winner: ${fmtInt(n)} ${unit}s under the scale line, ${pct} sure it beat the ${t} target${where}`);
+	if (n >= minRevive && scaleSide && oneOff) return out("off", `Under the scale line but looks like a one-off (promo or launch)${where}`);
+	return out("off", paused ? `Not delivering: ${paused} paused` : "Not live");
 }
 
 // Everything the chart, the tables and the exports need: lines, per-ad metrics and the action each ad gets.
@@ -352,7 +443,7 @@ export function analyse(data, rawSettings) {
 	const accountCpa = sum(basis, (a) => convOf(a, P)) ? sum(basis, spendOf) / sum(basis, (a) => convOf(a, P)) : 0;
 	const secBasis = S && sum(all, (a) => a.conversions[S]) ? all : [];
 	const accountCps = secBasis.length ? sum(secBasis, (a) => a.spend) / sum(secBasis, (a) => a.conversions[S]) : 0;
-	const linesFor = (base, target = base * (1 - s.targetPct)) => ({ account: base, target, kill: target * s.killMult, scale: target * s.scaleMult, cap: target * s.capMult });
+	const linesFor = (base, target = base * (1 - s.targetPct)) => ({ account: base, target, confidence: s.confidence, cap: target * s.capMult });
 	const lines = linesFor(accountCpa, s.targetMode === "cpa" && s.targetCpa > 0 ? s.targetCpa : undefined), linesSecondary = linesFor(accountCps);
 	// Per-stage lines: the conversion each stage is graded on and, when set, its own target.
 	const stageLines = Object.fromEntries(STAGES.map((st) => {
@@ -372,11 +463,11 @@ export function analyse(data, rawSettings) {
 		const paused = pausedAt({ ...a, platform }), live = a.spendLive > 0 && !paused;
 		const sl = stageLines[a.stage] ?? { basis: "primary", ...lines };
 		const gradeBySecondary = sl.basis === "secondary";
-		const metric = gradeBySecondary ? cps : cpa, L = sl, n = gradeBySecondary ? sec : conv;
+		const n = gradeBySecondary ? sec : conv;
 		const unit = CONVERSION_LABEL[gradeBySecondary ? S : P];
 		const manual = s.decisions[a.id];
-		const [action, reason] = callFor({ live, paused, n, metric, L, spend: a.spend, aov, testBudget, oneOff: a.oneOff, minRevive: s.minRevivePurchases, unit, cur, manual });
-		return { ...a, conv, cpa, sec, cps, live, paused, action, reason, manual: manual ?? "", gradeBySecondary: !!gradeBySecondary };
+		const c = callFor({ live, paused, n, spend: a.spend, target: sl.target, confidence: s.confidence, minScale: s.minScaleConversions, testBudget, oneOff: a.oneOff, minRevive: s.minRevivePurchases, unit, cur, manual });
+		return { ...a, conv, cpa, sec, cps, live, paused, action: c.action, reason: c.reason, zone: c.zone, sure: c.sure, overspend: c.overspend, crossedAt: c.crossedAt, target: sl.target, cutAt: cutLineAt(a.spend, sl.target, s.confidence), scaleAt: scaleLineAt(a.spend, sl.target, s.confidence), manual: manual ?? "", gradeBySecondary: !!gradeBySecondary };
 	});
 	const counts = Object.fromEntries(ACTIONS.map((k) => [k, ads.filter((a) => a.action === k).length]));
 	const campaigns = [...new Map(ads.map((a) => [a.campaignId, { id: a.campaignId, name: a.campaignName, status: a.campaignStatus, spend: 0, ads: 0, live: 0 }])).values()];
@@ -418,11 +509,12 @@ export function rollup(result, level, ads = result.ads) {
 		const first = list[0], spend = sum((a) => a.spend), conv = sum((a) => a.conv), sec = sum((a) => a.sec);
 		const stage = dominant(list, (a) => a.stage), format = dominant(list, (a) => a.format);
 		const sl = result.stageLines?.[stage] ?? result.lines, bySec = sl.basis === "secondary";
-		const metric = bySec ? (sec ? spend / sec : null) : conv ? spend / conv : null, n = bySec ? sec : conv;
+		const n = bySec ? sec : conv;
 		const liveAds = list.filter((a) => a.live).length, spendLive = sum((a) => a.spendLive);
 		const unit = result.platform === "google" ? "ad group" : "ad set";
 		const paused = INACTIVE.test(String(first.campaignStatus ?? "")) ? "campaign" : level === "adset" && INACTIVE.test(String(first.adsetStatus ?? "")) ? unit : "";
-		const [action, reason] = callFor({ live: liveAds > 0, paused, n, metric, L: sl, spend, aov: result.aov, testBudget: result.testBudget, oneOff: list.every((a) => a.oneOff), minRevive: s.minRevivePurchases, unit: CONVERSION_LABEL[bySec ? S : P], cur });
+		const c = callFor({ live: liveAds > 0, paused, n, spend, target: sl.target, confidence: s.confidence, minScale: s.minScaleConversions, testBudget: result.testBudget, oneOff: list.every((a) => a.oneOff), minRevive: s.minRevivePurchases, unit: CONVERSION_LABEL[bySec ? S : P], cur });
+		const { action, reason } = c;
 		const counts = Object.fromEntries(ACTIONS.map((x) => [x, list.filter((a) => a.action === x).length]));
 		return {
 			id: `${level}:${k}`, kind: level, key: k, name: level === "campaign" ? first.campaignName || k : first.adsetName || k,
@@ -430,7 +522,7 @@ export function rollup(result, level, ads = result.ads) {
 			campaignStatus: first.campaignStatus, adsetStatus: level === "adset" ? first.adsetStatus : "", status: "",
 			spend, impressions: sum((a) => a.impressions), clicks: sum((a) => a.clicks), conv, cpa: conv ? spend / conv : null, sec, cps: sec ? spend / sec : null,
 			spendLive, spend7: sum((a) => a.spend7), conversionsLive: { [P]: sum((a) => a.conversionsLive?.[P]) }, values: { [P]: sum((a) => a.values?.[P]) },
-			live: liveAds > 0, paused, ads: list.length, liveAds, counts, format, stage, oneOff: list.every((a) => a.oneOff), action,
+			live: liveAds > 0, paused, ads: list.length, liveAds, counts, format, stage, oneOff: list.every((a) => a.oneOff), action, zone: c.zone, sure: c.sure, overspend: c.overspend, crossedAt: c.crossedAt, target: sl.target, cutAt: cutLineAt(spend, sl.target, s.confidence), scaleAt: scaleLineAt(spend, sl.target, s.confidence),
 			reason: `${reason}. ${list.length} ads: ${ACTIONS.filter((x) => counts[x]).map((x) => `${counts[x]} ${ACTION_LABEL[x].toLowerCase()}`).join(", ")}.`, manual: "", gradeBySecondary: bySec,
 		};
 	}).sort((a, b) => b.spend - a.spend);
@@ -458,6 +550,8 @@ export function fmtMoney(v, currency = "USD", digits) {
 }
 export const fmtInt = (n) => Number(n ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
 export const fmtPct = (v) => (v == null || !Number.isFinite(v) ? "—" : `${Math.round(v * 100)}%`);
+// A confidence: never claims certainty.
+export const fmtSure = (v) => (v == null || !Number.isFinite(v) ? "—" : v >= 0.995 ? ">99%" : v < 0.005 ? "<1%" : fmtPct(v));
 
 // Rows for the action CSV and the request Claude receives.
 export const ACTION_ORDER = { kill: 0, scale: 1, revive: 2, test: 3, hold: 4, off: 5 };
@@ -465,7 +559,7 @@ export function actionRows(result) {
 	return [...result.ads].sort((a, b) => ACTION_ORDER[a.action] - ACTION_ORDER[b.action] || b.spend - a.spend).map((a) => ({
 		action: a.action, ad_id: a.id, ad: a.name, campaign: a.campaignName, ad_set: a.adsetName, format: a.format, stage: a.stage, live: a.live ? "yes" : "no",
 		spend: a.spend.toFixed(2), [result.primary + "s"]: a.conv, cpa: a.cpa == null ? "" : a.cpa.toFixed(2), ...(result.secondary ? { [result.secondary + "s"]: a.sec, ["cost_per_" + result.secondary]: a.cps == null ? "" : a.cps.toFixed(2) } : {}),
-		spend_live_window: a.spendLive.toFixed(2), reason: a.reason,
+		spend_live_window: a.spendLive.toFixed(2), sure_misses_target: a.sure ? (a.sure.above * 100).toFixed(0) + "%" : "", sure_beats_target: a.sure ? (a.sure.below * 100).toFixed(0) + "%" : "", spend_after_cut: a.overspend ? a.overspend.toFixed(2) : "", reason: a.reason,
 	}));
 }
 export const toCsv = (rows) => {

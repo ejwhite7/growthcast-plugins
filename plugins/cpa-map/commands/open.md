@@ -1,5 +1,5 @@
 ---
-description: Open the CPA Map, where every Meta or Google ad sits on a spend × CPA scatter with kill and scale lines, and pull or refresh an account through BlueAlpha
+description: Open the CPA Map, where every Meta or Google ad sits on a spend × CPA scatter with cut and scale lines that close in on target, and pull or refresh an account through BlueAlpha
 argument-hint: "[account name, act_<id> or gads_<customer id>]"
 ---
 

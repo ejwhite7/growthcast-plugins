@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 — 2026-12-18
+
+- **Two lines that close in on target.** The flat kill (1.5× target) and scale (0.7× target) lines are replaced by
+  curves: above the cut line you're 90% sure an ad never reaches target, under the scale line as sure it beats it. They
+  are exact Poisson bounds against the target, so they start wide (one sale swings a CPA) and tighten as spend and sales
+  grow. `settings.confidence` (default 0.9) sets how sure; `killMult` and `scaleMult` are gone, and the half-AOV rule is
+  folded in (zero sales become a cut past target × ln 10).
+- **Calls.** Cut above the cut line, the moment it crosses; scale under the scale line 5–15% at a time (was 20%), once an
+  ad has `minScaleConversions` sales (default 2); keep spending and watch in between. Kill and Hold now read Cut and
+  Watch; the stored action keys are unchanged.
+- **Spend after the cut.** Each cut ad carries `overspend`, what it spent after crossing the cut line at today's CPA.
+  The chart draws it as a red bar, and the readout, slides, inspector and CSV total it.
+- The chart shades the cut and scale zones. The inspector shows each ad's lines at its spend and how sure each call is.
+  The CSV adds `sure_misses_target`, `sure_beats_target` and `spend_after_cut`.
+
 ## 0.4.2 — 2026-10-29
 
 - Google Ads: pick which conversion actions count. Settings lists every conversion action on the account with its

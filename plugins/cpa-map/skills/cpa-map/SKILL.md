@@ -1,6 +1,6 @@
 ---
 name: cpa-map
-description: Build and work the CPA Map, a local GrowthCast studio that plots every Meta or Google ad (log lifetime spend × CPA) with account, target, kill and scale lines and calls each ad kill / scale / turn back on / testing / hold, with exports (report, slides, PDF, action plan, account readout). Use when a message carries a [CPA map request] block, when the user asks to map, audit, kill, scale or revive ads by CPA, to drop an account's CPA, to write a paid-media action plan or account readout, or to pull Meta or Google Ads ad-level data from BlueAlpha into the map.
+description: Build and work the CPA Map, a local GrowthCast studio that plots every Meta or Google ad (log lifetime spend × CPA) with the account CPA, the target, and cut and scale lines that close in on target as spend grows, and calls each ad cut / scale / turn back on / testing / watch, with exports (report, slides, PDF, action plan, account readout). Use when a message carries a [CPA map request] block, when the user asks to map, audit, kill, scale or revive ads by CPA, to drop an account's CPA, to write a paid-media action plan or account readout, or to pull Meta or Google Ads ad-level data from BlueAlpha into the map.
 ---
 
 # CPA Map
@@ -13,19 +13,33 @@ plugin's `tools/` folder; a request block gives its absolute path.
 
 ## The playbook the map implements
 
-From "if I had to drop CPA 15% in a week": every ad with $100+ lifetime spend on one graph, log spend across, CPA up,
-paused ads included. Four lines: current blended account CPA; target 15–20% under it; kill line 1.5× target; scale line
-0.7× target. Filters: live / not live (live = spent anything in the last 30 days), format, funnel stage (TOF / MOF /
+Every ad with $100+ lifetime spend is a dot on one graph, log spend across, CPA up, paused ads included. The account CPA
+(current blended) and the target (15–20% under it, or a fixed CPA) are flat lines. Around the target, two curves close
+in as spend goes up:
+
+- **Cut line (top):** above it you're `confidence` (default 90%) sure the ad never hits target. It is an exact Poisson
+  bound: an ad on target expects spend ÷ target conversions, and above the line it has so few that this would happen
+  less than 10% of the time. Zero sales become a cut past target × ln 10 (about 2.3× target).
+- **Scale line (bottom):** below it you're as sure the ad beats target.
+- The lines **start wide** because early on one sale swings a CPA all over the place, so only an extreme number says
+  anything, and they **tighten** as sales come in. Most ads sit between them: keep spending and watch.
+- **Nothing should sit far past the top line:** an ad only gets there by spending after the data said cut. Each cut ad
+  carries `overspend`, the spend since it crossed the cut line at today's CPA (`crossedAt`); the chart draws it as a red
+  bar and the readout totals it.
+
+Filters: live / not live (live = spent anything in the last 30 days), format, funnel stage (TOF / MOF /
 BOF from campaign tags and ad names), campaign, ad set, Y axis CPA or cost per add-to-cart. Then:
 
 - **Step 5, not live:** paused ads under the scale line with 3+ purchases that aren't one-offs (promos, launches) go back on.
-- **Step 6, live:** above the kill line and past the test budget: kill. More than half an AOV spent with zero purchases:
-  kill. Under the scale line: raise budget 20% at a time, add variants and placements, stop when CPA crosses target.
+- **Step 6, live:** above the cut line: cut, the moment it crosses. Under the scale line with at least
+  `minScaleConversions` (default 2) sales: raise budget 5–15% at a time, add variants and placements, stop when CPA
+  crosses target. Between the lines: keep spending and watch (shown as testing while under the test budget).
 - **Step 7, format:** compare video with video, static with static (search with search on Google); kill the worst of
   each format, scale the best, and brief new content from what separates them.
 - **Step 8, stage:** grade TOF on cost per add-to-cart (or sign-up / lead), BOF on CPA.
 
-The rules live in `studio/model.mjs` (`analyse`). Manual calls in `settings.decisions` beat the rules; `settings.overrides`
+The rules live in `studio/model.mjs` (`analyse`, `callFor`; the lines are `cutLineAt` / `scaleLineAt`, each ad carries
+`zone`, `sure.above` / `sure.below`, `cutAt`, `scaleAt` and `overspend`). `settings.confidence` sets how sure the lines are. Manual calls in `settings.decisions` beat the rules; `settings.overrides`
 fix an ad's `format`, `stage` or `oneOff`; `settings.campaignStages` (campaign id → tof / mof / bof) sets a whole campaign's
 stage over the name tags; `settings.targetMode` ("pct" | "cpa") with `targetCpa` fixes the target; `settings.stages.<tof|mof|bof>`
 holds `{ basis: "" | "primary" | "secondary", target }` so each stage can be graded on its own conversion and target
@@ -96,7 +110,7 @@ start with `node "<tools>/cpamap.mjs" summary <id>` (add `--top 40` for the whol
 `node "<tools>/cpamap.mjs" export <id>`, which writes the generated `plan.md` and `readout.md` to start from. Then:
 
 - **Write the action list:** a one-page memo (chat, or a Markdown file under the user's output folder if long): kills
-  with the number that condemns each, scale candidates with the next budget step (+20%, and where to add placements or
+  with the number that condemns each (and the spend it ran past the cut line), scale candidates with the next budget step (+5–15%, and where to add placements or
   variants), paused winners to turn back on with their last daily budget if `campaigns.json` has it. Group by campaign so
   the buyer can work through Ads Manager or Google Ads top to bottom. Fix rule misfires (one-offs, wrong tags) in
   `settings.json` rather than arguing with them in prose. Save it as `plan-claude.md` next to the export.

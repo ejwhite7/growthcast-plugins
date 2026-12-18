@@ -8,7 +8,7 @@ The `growthcast` marketplace: one place to install every GrowthCast plugin.
 | `gtm-positioning` | GTM Positioning by GrowthCast: evidence research, Jobs-to-be-Done, positioning, ICP guidance and copy | [`plugins/gtm-positioning`](plugins/gtm-positioning) · [source](https://github.com/ejwhite7/gtm-positioning) |
 | `paid-media-planner` | Paid Media Campaign Planner by GrowthCast: plan, mock and hand off paid campaigns across eight ad networks | [`plugins/paid-media-planner`](plugins/paid-media-planner) · [source](https://github.com/ejwhite7/paid-media-planner) |
 | `product-release-checklist` | Product Release Checklist by GrowthCast: tiered launch system from kickoff to T+90 readout | [`plugins/product-release-checklist`](plugins/product-release-checklist) · [source](https://github.com/ejwhite7/product-release-checklist) |
-| `cpa-map` | CPA Map by GrowthCast: every Meta or Google ad on one spend × CPA map with kill and scale lines, report, slides and readout exports | [`plugins/cpa-map`](plugins/cpa-map) (developed here) |
+| `cpa-map` | CPA Map by GrowthCast: every Meta or Google ad on one spend × CPA map with cut and scale lines that close in on target, report, slides and readout exports | [`plugins/cpa-map`](plugins/cpa-map) (developed here) |
 
 ## Install
 

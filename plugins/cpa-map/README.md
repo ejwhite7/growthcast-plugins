@@ -3,16 +3,19 @@
 A Claude Code plugin that puts every Meta or Google ad on one map and works the "drop CPA 15% in a week" playbook on it.
 
 - **X** = log of lifetime spend, **Y** = CPA (or cost per add-to-cart / sign-up / lead). Paused ads included: hollow dots.
-- **Four lines:** current blended account CPA, target (15% under), kill line (1.5× target), scale line (0.7× target).
+- **Two lines that close in on target:** above the cut line you're 90% sure an ad never reaches target; under the scale
+  line, as sure it beats it. They start wide, because one sale swings a CPA, and tighten as spend and sales grow (exact
+  Poisson bounds against the target). The account CPA and target sit between them as flat lines.
 - **Filters:** live / not live, format, funnel stage, multi-select campaigns, ad sets (ad groups) and ads, Y metric, a
   find box, and a switch to hide everything outside the filters instead of fading it.
 - **Goals:** the target as a % under the account CPA or a fixed CPA; per stage, the conversion it is graded on and its
-  own target (kill and scale lines follow); campaign-level stage assignment over the name tags, per-ad overrides on top.
+  own target (the cut and scale lines close in on it); campaign-level stage assignment over the name tags, per-ad overrides on top.
 - **Drill-down:** the map opens at the campaign level; open a campaign for its ad sets, an ad set for its ads. Groups are graded on their totals.
 - **Live = delivering:** an ad counts as live only when it spent in the window and neither it, its ad set nor its campaign is paused.
 - **Chart controls:** fit to data, show all, zoom in and out, log Y, drag a box to zoom, ⌘/ctrl + wheel, reset.
-- **Steps:** turn paused winners back on · kill and scale what's live · compare like with like by format · grade each stage on its own metric.
-- Every ad gets a call (kill, scale, revive, testing, hold) with the number behind it; the inspector fixes tags or overrules the rule.
+- **Steps:** turn paused winners back on · cut and scale what's live · compare like with like by format · grade each stage on its own metric.
+- Every ad gets a call (cut, scale 5–15% at a time, revive, testing, watch) with the confidence behind it. Live cut ads
+  show the spend they ran after crossing the cut line. The inspector fixes tags or overrules the rule.
 - **Actions** and **Readout** views, generated from the numbers. **Export:** HTML report, GrowthCast slide deck, slides PDF,
   report PDF, action plan and account readout as Markdown, actions CSV.
 - **Ask Claude** queues a request (action memo, account readout, creative brief, tag check, explain an ad, refresh) that reaches
