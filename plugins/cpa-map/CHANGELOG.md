@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.3 — 2026-12-18
+
+- **The strip above the chart says what its marks are.** It read "off the chart ↑ (no leads, or above $1,834)" even
+  when every mark was an ad with no leads, so they looked cut off. It now counts each kind: "↑ no leads yet: 12 ads,
+  placed by spend" and "CPA above $1,834: 2 ads", in campaigns or ad sets at those levels.
+
 ## 0.6.2 — 2026-12-18
 
 - **Fit to data and Show all keep everything in view.** The spend axis now spans every item on the chart, including

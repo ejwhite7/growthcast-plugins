@@ -191,6 +191,14 @@ test("renderChart: a view narrows the axes, clips ads outside it and reports the
 	assert.doesNotMatch(narrow, /data-id="revive"/, "a 1000-spend ad is outside the X range");
 	assert.match(narrow, /data-id="scale"/);
 	assert.match(narrow, /outside this view/);
+	// The strip above the chart says what its marks are, and how many of each.
+	const strip = (svg) => svg.match(/<text class="strip-label"[^>]*>([^<]*)<\/text>/)[1];
+	const noSales = r.ads.filter((a) => a.cpa == null).length, over100 = r.ads.filter((a) => a.cpa > 100 && a.spend >= 1500 && a.spend <= 3000).length;
+	assert.ok(noSales > 0 && over100 > 0, "the fixture has ads with no purchases and ads above 100");
+	assert.match(strip(dflt), new RegExp(`^↑ no purchases yet: ${noSales} ads?, placed by spend`));
+	assert.doesNotMatch(strip(dflt), /or above/);
+	assert.match(strip(narrow), new RegExp(`CPA above \\$100: ${over100} ads?`));
+	assert.match(strip(renderChart(r, "USD", { noun: ["campaign", "campaigns"] })), /: \d+ campaigns?, placed by spend/);
 	const lg = renderChart(r, "USD", { view: { ylog: true } });
 	assert.match(lg, /data-ylog="1"/);
 	assert.match(lg, /CPA \(log\)/);

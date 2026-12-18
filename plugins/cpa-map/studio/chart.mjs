@@ -2,7 +2,7 @@
 // and target lines and the two curves that close in on target as spend grows: above the cut line an ad is
 // `confidence` sure to miss target, under the scale line as sure to beat it. Drawn the same way in the studio, the HTML
 // report and the slides. Pure: a string in, a string out.
-import { CONVERSION_LABEL, cutLineAt, esc, fmtMoney, scaleLineAt } from "./model.mjs";
+import { CONVERSION_LABEL, cutLineAt, esc, fmtInt, fmtMoney, scaleLineAt } from "./model.mjs";
 
 const niceStep = (raw) => {
 	const p = 10 ** Math.floor(Math.log10(raw || 1));
@@ -13,6 +13,7 @@ const niceFloor = (v) => 10 ** Math.floor(Math.log10(Math.max(v, 1e-6)));
 const shortMoney = (v, cur) => fmtMoney(v, cur, 0).replace(/,000,000$/, "M").replace(/,000$/, "K");
 
 // options: { y: "cpa" | "cps", shown: (ad) => boolean, hideOthers, selected, width, height, compact (fewer labels), lines (override),
+//            noun: [one, many] for what the dots are (default ["ad", "ads"]),
 //            view: { xmin, xmax, ymin, ymax, ylog } (any part null = the default: spend from min spend, Y from 0 to the cap),
 //            title (aria) }. The svg carries data-* with the scales in force so a host can turn pixels back into values.
 export function renderChart(result, currency, options = {}) {
@@ -107,10 +108,17 @@ export function renderChart(result, currency, options = {}) {
 		return x1 - x0 > 8 ? `<g class="late"><line x1="${x0.toFixed(1)}" x2="${(x1 - 7).toFixed(1)}" y1="${cy.toFixed(1)}" y2="${cy.toFixed(1)}"/><line x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${(cy - 4).toFixed(1)}" y2="${(cy + 4).toFixed(1)}"/></g>` : "";
 	}).join("");
 	const outside = pool.filter((a) => shown(a) && !(inX(a) && inY(yOf(a)))).length;
+	// The strip says what its marks are: no conversions yet (no CPA, so placed by spend alone) or a CPA above the view.
+	const inStrip = pool.filter((a) => shown(a) && inX(a) && inY(yOf(a)));
+	const none = inStrip.filter((a) => yOf(a) == null).length, high = inStrip.filter((a) => yOf(a) != null && yOf(a) > ymax).length;
+	const [one, many] = options.noun ?? ["ad", "ads"], count = (n) => `${fmtInt(n)} ${n === 1 ? one : many}`;
+	const convWord = CONVERSION_LABEL[y === "cps" ? result.secondary : result.primary];
+	const stripText = [none ? `no ${convWord}s yet: ${count(none)}, placed by spend` : "", high ? `${yName} above ${fmtMoney(ymax, currency, 0)}: ${count(high)}` : ""].filter(Boolean);
+	const stripLabel = `${stripText.length ? `↑ ${stripText.join(" · ")}` : "↑ off the chart: none"}${outside ? ` · ${outside} outside this view` : ""}`;
 	return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(options.title ?? `Every ad: lifetime spend against ${yName}`)}" data-xmin="${xmin}" data-xmax="${xmax}" data-ymin="${ymin}" data-ymax="${ymax}" data-ylog="${ylog ? 1 : 0}" data-plot="${m.l},${m.t},${iw},${ih}" data-outside="${outside}">
 <g class="grid">${ticksY.map((v) => `<line x1="${m.l}" x2="${m.l + iw}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`).join("")}${ticksX.map((v) => `<line y1="${m.t}" y2="${m.t + ih}" x1="${X(v).toFixed(1)}" x2="${X(v).toFixed(1)}"/>`).join("")}</g>
 <line x1="${m.l}" x2="${m.l + iw}" y1="${m.t - 4}" y2="${m.t - 4}" class="strip"/>
-<text class="strip-label" x="${m.l}" y="${m.t - 24}">off the chart ↑ (no ${esc(CONVERSION_LABEL[y === "cps" ? result.secondary : result.primary])}s, or above ${esc(fmtMoney(ymax, currency, 0))})${outside ? ` · ${outside} outside this view` : ""}</text>
+<text class="strip-label" x="${m.l}" y="${m.t - 24}">${esc(stripLabel)}</text>
 <g class="axis">${ticksX.map((v) => `<text x="${X(v).toFixed(1)}" y="${H - 14}" text-anchor="middle">${esc(shortMoney(v, currency))}</text>`).join("")}${ticksY.map((v) => `<text x="${m.l - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${esc(fmtMoney(v, currency, ymax - ymin < 20 ? 2 : 0))}</text>`).join("")}</g>
 <text class="axis-name" x="${m.l + iw / 2}" y="${H - 1}" text-anchor="middle">lifetime spend (log)${ylog ? ` · ${esc(yName)} (log)` : ""}</text>
 <path class="zone kill" d="${cutZone}"/><path class="zone scale" d="${scaleZone}"/>

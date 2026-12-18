@@ -1,7 +1,7 @@
 {
 	"name": "cpa-map",
 	"displayName": "CPA Map by GrowthCast",
-	"version": "0.6.2",
+	"version": "0.6.3",
 	"description": "Every Meta or Google ad on one map (log lifetime spend × CPA) from BlueAlpha data, with the account CPA, the target and two lines that close in on it as spend grows: cut above the top one, scale under the bottom one. Work the playbook: turn paused winners back on, cut and scale what's live, compare like with like by format, grade each funnel stage on its own metric. Exports a GrowthCast report, slide deck, action plan and account readout.",
 	"icon": "./.claude-plugin/icon.png",
 	"author": { "name": "GrowthCast", "url": "https://growthcast.app" },

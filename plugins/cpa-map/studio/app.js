@@ -291,7 +291,7 @@ function renderStage() {
 	<div class="headline">${S.step ? `<span class="step">Step ${S.step}</span>` : ""}<h1>${esc(title)}</h1></div>
 	<p class="sub">${esc(sub)}</p>
 	<p class="stats"><b>${items.length} ${noun}</b>${level !== "ad" ? ` (${shown.length} ads)` : ""} · <b>${items.filter((a) => a.action === "kill").length} cut</b> · <b>${items.filter((a) => a.action === "scale").length} scale</b> · <b>${items.filter((a) => a.action === "revive").length} revive</b> · <b>${items.filter((a) => a.action === "hold" || a.action === "test").length} watch</b> · ${esc(yName())} ↑ · filled = live, hollow = not live · ${off.length} off the chart${r.hidden ? ` · ${r.hidden} ads under ${money(S.settings.minSpend)} hidden` : ""} · ${esc(S.data.account.name)} · ${esc(S.data.window.since ?? "lifetime")} → ${esc(S.data.window.until)} · live = delivering now and spent in the last ${S.data.live.days} days</p>
-	<div class="chart-wrap">${chartTools()}${renderChart(chartResult, cur(), { y: f.y, shown: level === "ad" ? matches : () => true, hideOthers: f.hide, selected: S.selected, lines: L, view: viewNow() })}${LEGEND_HTML}</div>
+	<div class="chart-wrap">${chartTools()}${renderChart(chartResult, cur(), { y: f.y, noun: [level === "ad" ? "ad" : level === "adset" ? adsetWord.toLowerCase() : "campaign", noun], shown: level === "ad" ? matches : () => true, hideOthers: f.hide, selected: S.selected, lines: L, view: viewNow() })}${LEGEND_HTML}</div>
 	<div class="table-wrap">${table(items)}</div>`;
 }
 const level_ = () => (PLATFORMS[S.result?.platform ?? "meta"] ?? PLATFORMS.meta).level;
