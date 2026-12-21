@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://content-engine.local/schemas/profile.schema.json",
+  "title": "Canonical brand profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profile_id", "version", "schema_version", "extends_policies", "brand", "voice", "cta", "product", "length", "publishing"],
+  "properties": {
+    "profile_id": {"type":"string","pattern":"^[a-z0-9][a-z0-9-]*$"},
+    "version": {"const": "1.0.0"},
+    "schema_version": {"const": 1},
+    "extends_policies": {
+      "type": "object", "additionalProperties": false,
+      "required": ["universal-editorial", "evidence", "search-discoverability"],
+      "properties": {"universal-editorial": {"const": "1.0.0"}, "evidence": {"const": "1.0.0"}, "search-discoverability": {"const": "1.0.0"}}
+    },
+    "brand": {"type": "object", "additionalProperties": false, "required": ["name", "audience"], "properties": {"name": {"type": "string", "minLength": 1}, "audience": {"type": "string", "minLength": 1}}},
+    "voice": {"type": "object", "additionalProperties": false, "required": ["register", "language", "guidance", "prohibited"], "properties": {"register": {"type": "string", "minLength": 1}, "language": {"type": "string", "pattern": "^[a-z]{2}-[A-Z]{2}$"}, "guidance": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}, "prohibited": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}}},
+    "cta": {"type": "object", "additionalProperties": false, "required": ["action", "allowed_destinations", "required", "placement"], "properties": {"action": {"type": "string", "minLength": 1}, "allowed_destinations": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^/"}}, "required": {"const": true}, "placement": {"type": "string", "minLength": 1}}},
+    "product": {"type": "object", "additionalProperties": false, "required": ["approved_names", "facts_source", "rules", "prohibited_claims"], "properties": {"approved_names": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}, "facts_source": {"const": "brief.product_facts"}, "rules": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}, "prohibited_claims": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}}},
+    "length": {"type": "object", "additionalProperties": false, "required": ["target_words", "enforcement"], "properties": {"target_words": {"type": "object", "additionalProperties": false, "required": ["minimum", "maximum"], "properties": {"minimum": {"type": "integer", "minimum": 1}, "maximum": {"type": "integer", "minimum": 1}}}, "enforcement": {"enum": ["hard", "configurable"]}}},
+    "publishing": {
+      "type": "object", "additionalProperties": false,
+      "required": ["adapter", "authors", "approval_required", "default_action"],
+      "properties": {
+        "adapter": {"enum": ["media-mix-model-db", "astro-markdown", "sanity-portable-text"]}, "format": {"const": "markdown"}, "source_format": {"const": "markdown"}, "output_format": {"const": "portable-text"},
+        "authors": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}, "approval_required": {"const": true}, "default_action": {"enum": ["preflight", "dry-run"]},
+        "image_requirements": {"type": "object", "additionalProperties": false, "required": ["minimum", "placeholders_preserved"], "properties": {"minimum": {"type": "integer", "minimum": 0}, "placeholders_preserved": {"type": "boolean"}}},
+        "schedule_requires_matching_approval_hash": {"type": "boolean"},
+        "link_rules": {"type": "object", "additionalProperties": false, "required": ["minimum_internal", "minimum_external", "maximum_external"], "properties": {"minimum_internal": {"type": "integer", "minimum": 0}, "minimum_external": {"type": "integer", "minimum": 0}, "maximum_external": {"type": "integer", "minimum": 0}}},
+        "schedule_rules": {"type": "object", "additionalProperties": false, "required": ["timezone", "maximum_posts_per_day"], "properties": {"timezone": {"type": "string", "minLength": 1}, "maximum_posts_per_day": {"type": "integer", "minimum": 1}}},
+        "reject_unsupported_markdown": {"type": "boolean"}
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"profile_id": {"const": "media-mix-model"}}}, "then": {"properties": {"publishing": {"properties": {"adapter": {"const": "media-mix-model-db"}, "default_action": {"const": "preflight"}}, "required": ["format", "image_requirements"]}}}},
+    {"if": {"properties": {"profile_id": {"const": "growthcast"}}}, "then": {"properties": {"publishing": {"properties": {"adapter": {"const": "astro-markdown"}, "default_action": {"const": "preflight"}, "schedule_requires_matching_approval_hash": {"const": true}}, "required": ["format", "schedule_requires_matching_approval_hash"]}}}},
+    {"if": {"properties": {"profile_id": {"const": "verdant"}}}, "then": {"properties": {"length": {"properties": {"enforcement": {"const": "hard"}}}, "publishing": {"properties": {"adapter": {"const": "sanity-portable-text"}, "default_action": {"const": "dry-run"}, "reject_unsupported_markdown": {"const": true}}, "required": ["source_format", "output_format", "link_rules", "schedule_rules", "reject_unsupported_markdown"]}}}}
+  ]
+}

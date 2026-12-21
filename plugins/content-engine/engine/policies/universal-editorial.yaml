@@ -1,0 +1,63 @@
+policy_id: universal-editorial
+version: 1.0.0
+schema_version: 1
+status: active
+scope: all-brands
+rules:
+  - id: editorial.one-reader-task
+    class: hard
+    requirement: Each article must serve one approved primary reader task and one approved search intent.
+    contract_paths: [brief.reader.task, brief.intent]
+  - id: editorial.concise-natural-title
+    class: hard
+    requirement: Titles must be natural editorial headlines of at most 60 Unicode code points and must not use colon-joined two-part headline constructions.
+    contract_paths: [article.title, qa_report.findings]
+  - id: editorial.human-input
+    class: hard
+    requirement: A brief must include at least one human observation, opinion, or example, or an explicit waiver with a reason.
+    contract_paths: [brief.human_input]
+  - id: editorial.no-invented-experience
+    class: hard
+    requirement: Article copy must not invent first-person experience, observations, quotations, customer outcomes, or named-author opinions.
+    contract_paths: [brief.human_input, article.body, article.claims]
+  - id: editorial.qualified-claims
+    class: hard
+    requirement: Writers must preserve material uncertainty, limits, and qualifications from evidence and approved product facts.
+    contract_paths: [article.claims, article.body]
+  - id: editorial.no-secret-material
+    class: hard
+    requirement: Artifacts must not contain credentials, authorization headers, private source content, or prompt secrets.
+    contract_paths: [brief, evidence, article, qa_report, run_manifest]
+  - id: editorial.exact-hash-approval
+    class: hard
+    requirement: Publication requires a human approval for the exact final content hash. Any content change invalidates approval.
+    contract_paths: [article.content_sha256, article.approval.content_sha256]
+  - id: editorial.manual-rollout
+    class: hard
+    requirement: Publication requires an accountable human approver during rollout and may not run by default.
+    contract_paths: [article.approval, brief.publishing]
+  - id: editorial.plain-specific-useful
+    class: advisory
+    requirement: Editors should prefer plain language, specific examples, visible agency, varied rhythm, and a structure suited to the reader task.
+    contract_paths: [article.body, qa_report.findings]
+  - id: editorial.avoid-generic-observations
+    class: advisory
+    requirement: Report broad advice that lacks a concrete decision, named constraint, sourced detail, or approved human example.
+    contract_paths: [article.body, qa_report.findings]
+  - id: editorial.vary-cadence
+    class: advisory
+    requirement: Report repeated sentence cadence or uniform paragraph shape with an excerpt, but do not rewrite article copy automatically.
+    contract_paths: [article.body, qa_report.findings]
+  - id: editorial.no-formula
+    class: hard
+    requirement: Universal checks must not require a fixed heading count, FAQ, paragraph pattern, generic conclusion, contraction, or keyword density.
+    contract_paths: [qa_report.validation_summary]
+  - id: editorial.no-detector-evasion
+    class: hard
+    requirement: AI-detector scores, detector evasion, and claims of undetectability must not be goals, gates, metrics, prompts, findings, or approval reasons.
+    forbidden_terms_in_goal_fields: [ai detector, detector evasion, undetectable, bypass detector]
+    contract_paths: [brief, qa_report, run_manifest]
+editorial_acceptance: A knowledgeable human editor approves the exact article as accurate, specific, useful, brand-consistent, and suitable for the named byline.
+override_rules:
+  brand_profiles_may_add_rules: true
+  brand_profiles_may_weaken_or_disable_rules: false

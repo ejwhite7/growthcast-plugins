@@ -42,8 +42,16 @@
 		{
 			"name": "cpa-map",
 			"source": "./plugins/cpa-map",
-			"description": "CPA Map by GrowthCast: every Meta or Google ad on one spend \u00d7 CPA map with kill and scale lines, fed by BlueAlpha; report, slides, action plan and readout exports.",
+			"description": "CPA Map by GrowthCast: every Meta or Google ad on one spend × CPA map with kill and scale lines, fed by BlueAlpha; report, slides, action plan and readout exports.",
 			"version": "0.6.3",
+			"category": "marketing",
+			"homepage": "https://growthcast.app"
+		},
+		{
+			"name": "content-engine",
+			"source": "./plugins/content-engine",
+			"description": "Content Engine by GrowthCast: policy-governed blog content with QA, exact-version approval and publish guards.",
+			"version": "0.1.0",
 			"category": "marketing",
 			"homepage": "https://growthcast.app"
 		}

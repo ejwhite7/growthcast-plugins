@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://content-engine.local/schemas/queue-item.schema.json",
+  "title": "Queue Item v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "queue_item_id",
+    "external_id",
+    "brand",
+    "seed",
+    "import_id",
+    "source_sha256",
+    "normalized_row_sha256",
+    "state",
+    "revision",
+    "retry_count",
+    "max_retries",
+    "created_at",
+    "updated_at",
+    "history"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "queue_item_id": {
+      "$ref": "#/$defs/id"
+    },
+    "external_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "brand": {"type":"string","pattern":"^[a-z0-9][a-z0-9-]*$"},
+    "seed": {
+      "$ref": "https://content-engine.local/schemas/briefing-seed.schema.json"
+    },
+    "import_id": {
+      "$ref": "#/$defs/id"
+    },
+    "source_sha256": {
+      "$ref": "#/$defs/hash"
+    },
+    "normalized_row_sha256": {
+      "$ref": "#/$defs/hash"
+    },
+    "state": {
+      "$ref": "#/$defs/state"
+    },
+    "retry_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "max_retries": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "lease_owner": {
+      "$ref": "#/$defs/actor"
+    },
+    "lease_expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "next_attempt_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_error_class": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "last_error_summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "history": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/audit"
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "actor": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{1,127}$"
+    },
+    "state": {
+      "enum": [
+        "candidate",
+        "brief_review",
+        "brief_approved",
+        "generation_ready",
+        "generating",
+        "draft_review",
+        "asset_review",
+        "publication_approved",
+        "scheduled",
+        "publishing",
+        "published",
+        "blocked",
+        "failed_retryable",
+        "failed_terminal",
+        "cancelled",
+        "superseded"
+      ]
+    },
+    "audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "actor",
+        "action"
+      ],
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "from_state": {
+          "$ref": "#/$defs/state"
+        },
+        "to_state": {
+          "$ref": "#/$defs/state"
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+profile_id: growthcast
+version: 1.0.0
+schema_version: 1
+extends_policies:
+  universal-editorial: 1.0.0
+  evidence: 1.0.0
+  search-discoverability: 1.0.0
+brand:
+  name: GrowthCast
+  audience: Series A and later B2B SaaS founders, CEOs, growth leads, and investment partners with product-market fit.
+voice:
+  register: direct, practical, conversational operator speaking to a smart peer
+  language: en-US
+  guidance:
+    - Address the reader as you when guidance benefits from it.
+    - Name the person or team that acts.
+    - Keep uncertainty and tradeoffs visible.
+    - Use contractions when they sound natural, never as a pass token.
+  prohibited: [em dash, double hyphen, stock transitions, familiar metaphors, invented operator experience]
+cta:
+  action: Start a GrowthCast conversation
+  allowed_destinations: ['/?contact=1']
+  required: true
+  placement: natural final paragraph
+product:
+  approved_names: [GrowthCast, Forecast]
+  facts_source: brief.product_facts
+  rules:
+    - Keep the GTM Engineering agency distinct from the white-labelled Forecast tool.
+    - Do not invent customer names, attributed outcomes, rankings, or benchmark performance.
+  prohibited_claims: [guaranteed growth, guaranteed forecast accuracy, fabricated case-study results]
+length:
+  target_words: {minimum: 1200, maximum: 1800}
+  enforcement: configurable
+publishing:
+  adapter: astro-markdown
+  format: markdown
+  authors: [EJ White]
+  approval_required: true
+  default_action: preflight
+  schedule_requires_matching_approval_hash: true
