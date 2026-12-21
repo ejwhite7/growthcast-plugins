@@ -46,6 +46,14 @@
       "version": "0.6.3",
       "category": "marketing",
       "homepage": "https://growthcast.app"
+    },
+    {
+      "name": "content-engine",
+      "source": "./plugins/content-engine",
+      "description": "Content Engine by GrowthCast: policy-governed blog content with QA, exact-version approval and publish guards.",
+      "version": "0.1.0",
+      "category": "marketing",
+      "homepage": "https://growthcast.app"
     }
   ]
 }

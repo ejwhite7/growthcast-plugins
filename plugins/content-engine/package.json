@@ -1,0 +1,10 @@
+{
+	"name": "content-engine-plugin",
+	"private": true,
+	"type": "module",
+	"engines": { "node": ">=22" },
+	"scripts": {
+		"build:engine": "node scripts/build-engine.mjs",
+		"test": "node --test test/*.test.mjs"
+	}
+}

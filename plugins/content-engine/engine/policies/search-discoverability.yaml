@@ -1,0 +1,42 @@
+policy_id: search-discoverability
+version: 1.0.0
+schema_version: 1
+status: active
+scope: all-brands
+rules:
+  - id: search.intent-match
+    class: hard
+    requirement: The title, H1, opening, and body must satisfy the brief's approved primary query, intent type, and reader task.
+  - id: search.direct-answer
+    class: hard
+    requirement: When the brief requires a direct answer, the article must give it in the opening before background material.
+  - id: search.reader-headings
+    class: advisory
+    requirement: Headings should reflect real reader questions, choices, or steps rather than repeat keywords.
+  - id: search.no-density-target
+    class: hard
+    requirement: No validator may require or reward arbitrary keyword density or exact-match repetition.
+  - id: search.internal-links
+    class: hard
+    requirement: Required internal links must be relevant, resolve in the supplied inventory, and use the canonical URL.
+  - id: search.intent-overlap
+    class: hard
+    requirement: The opportunity check must report material intent overlap and duplicate canonical URLs or slugs before drafting.
+  - id: search.metadata
+    class: hard
+    requirement: Rendered output must include a title, description, canonical URL, named author, publication and modification dates, and valid BlogPosting structured data.
+  - id: search.indexability
+    class: hard
+    requirement: An article marked indexable must render server-readable body copy and must not emit a noindex directive.
+  - id: search.claim-freshness
+    class: hard
+    requirement: Readers must receive a checked or updated date for material time-sensitive claims when the date affects their decision.
+  - id: search.performance-input
+    class: advisory
+    requirement: Measurement adapters should accept query, impressions, clicks, position, indexing state, and observation period without changing published copy.
+  - id: search.no-mandatory-template
+    class: hard
+    requirement: Search policy must not require an FAQ, fixed heading count, fixed length, or generic conclusion across all articles.
+override_rules:
+  brand_profiles_may_add_metadata_or_format_rules: true
+  brand_profiles_may_weaken_or_disable_rules: false

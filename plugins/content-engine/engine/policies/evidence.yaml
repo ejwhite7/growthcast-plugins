@@ -1,0 +1,41 @@
+policy_id: evidence
+version: 1.0.0
+schema_version: 1
+status: active
+scope: all-brands
+rules:
+  - id: evidence.material-claim-traceability
+    class: hard
+    requirement: Every material factual claim must reference verified evidence, an approved product fact, or a clearly labeled calculation or analysis.
+  - id: evidence.retrieve-before-verify
+    class: hard
+    requirement: A model-provided citation remains unverified until the research stage retrieves the URL and confirms that the source supports each linked claim.
+  - id: evidence.primary-preference
+    class: hard
+    requirement: The researcher must record whether a primary or authoritative source was sought and why a secondary source was retained.
+  - id: evidence.source-identity
+    class: hard
+    requirement: Each record must identify a normalized canonical URL, title, owner, source type, retrieval time, verification status, and supported claim IDs.
+  - id: evidence.time-sensitive-date
+    class: hard
+    requirement: Time-sensitive claims must include a retrieval timestamp and a publication or update date when the source exposes one.
+  - id: evidence.no-overstatement
+    class: hard
+    requirement: Article wording must not exceed the scope, population, certainty, or date range supported by the cited source.
+  - id: evidence.product-truth
+    class: hard
+    requirement: Product, price, comparison, and customer-outcome claims must match approved brief facts and their checked dates.
+  - id: evidence.calculation-label
+    class: hard
+    requirement: Hypothetical examples, estimates, and original analysis must state their assumptions and must not appear as observed results.
+  - id: evidence.required-source-access
+    class: hard
+    requirement: A source marked required must be retrievable at validation time or receive an approved human exception with a reason.
+  - id: evidence.content-hash
+    class: advisory
+    requirement: Store a SHA-256 hash of retrieved content when licensing and access permit it. Do not store private source content.
+source_types: [first_party_product, government, regulator, standards_body, peer_reviewed, vendor_documentation, company_primary, reputable_secondary, other]
+verification_statuses: [planned, retrieved, verified, rejected, inaccessible]
+override_rules:
+  brand_profiles_may_add_source_constraints: true
+  brand_profiles_may_weaken_or_disable_rules: false

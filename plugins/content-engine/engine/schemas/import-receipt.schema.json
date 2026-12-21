@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://content-engine.local/schemas/import-receipt.schema.json",
+  "title": "Queue Import Receipt v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "import_id", "source_sha256", "preview_sha256", "operator", "committed_at", "receipt_sha256", "results"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "import_id": { "$ref": "#/$defs/id" },
+    "source_sha256": { "$ref": "#/$defs/hash" },
+    "preview_sha256": { "$ref": "#/$defs/hash" },
+    "operator": { "$ref": "#/$defs/actor" },
+    "committed_at": { "type": "string", "format": "date-time" },
+    "receipt_sha256": { "$ref": "#/$defs/hash" },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["external_id", "outcome", "queue_item_id"],
+        "properties": {
+          "external_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
+          "outcome": { "enum": ["created", "replayed"] },
+          "queue_item_id": { "$ref": "#/$defs/id" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "actor": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{1,127}$" }
+  }
+}

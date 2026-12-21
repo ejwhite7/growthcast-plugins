@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://content-engine.local/schemas/asset-request.schema.json",
+  "title": "Asset request v1 with OG render binding v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "asset_id",
+    "content_id",
+    "article_sha256",
+    "brand",
+    "kind",
+    "purpose",
+    "concept",
+    "alt",
+    "width",
+    "height",
+    "format",
+    "prompt_template_version",
+    "brand_profile_version",
+    "seed"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "content_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "article_sha256": {
+      "$ref": "#/$defs/hash"
+    },
+    "brand": {"type":"string","pattern":"^[a-z0-9][a-z0-9-]*$"},
+    "kind": {
+      "enum": [
+        "inline-illustration",
+        "hero",
+        "thumbnail",
+        "og"
+      ]
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "concept": {
+      "type": "string",
+      "minLength": 1
+    },
+    "body_locator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "alt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "caption": {
+      "type": "string",
+      "minLength": 1
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "format": {
+      "enum": [
+        "png",
+        "webp",
+        "avif"
+      ]
+    },
+    "prompt_template_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "brand_profile_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "type": "string",
+      "minLength": 1
+    },
+    "og_render_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "canonical_title",
+        "author",
+        "published_at",
+        "formatted_publish_date",
+        "hero",
+        "profile_assets"
+      ],
+      "properties": {
+        "contract_version": {
+          "const": 2
+        },
+        "canonical_title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1
+        },
+        "published_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "formatted_publish_date": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hero": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "asset_id",
+            "artifact_path",
+            "binary_sha256"
+          ],
+          "properties": {
+            "asset_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "artifact_path": {
+              "type": "string",
+              "pattern": "^assets/[^/]+\\.(png|webp|avif)$"
+            },
+            "binary_sha256": {
+              "$ref": "#/$defs/hash"
+            }
+          }
+        },
+        "profile_assets": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "path",
+              "sha256"
+            ],
+            "properties": {
+              "role": {
+                "enum": [
+                  "logo",
+                  "font",
+                  "license"
+                ]
+              },
+              "family": {
+                "type": "string",
+                "minLength": 1
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "$ref": "#/$defs/hash"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "inline-illustration"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "body_locator"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "body_locator"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "og"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "og_render_binding"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "og_render_binding"
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

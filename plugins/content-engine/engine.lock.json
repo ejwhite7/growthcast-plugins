@@ -1,0 +1,9 @@
+{
+	"source": "content-engine",
+	"commit": "00db19f1f552f97d9b2dd285971eaba427d4f1e4",
+	"bundleSha256": "3304f0784e80d331a31dc3f926fc9e8456f698a1c47ed301aca4e796ae92f2d3",
+	"transforms": [
+		"open-profile-ids"
+	],
+	"builtAt": "2026-12-21T14:30:00.407Z"
+}

@@ -1,0 +1,15 @@
+{
+	"name": "content-engine",
+	"displayName": "Content Engine by GrowthCast",
+	"version": "0.1.0",
+	"description": "Policy-governed content for your blog: start from a target keyword, research with your own DataForSEO and Search Console data, draft in your brand voice, and publish only after QA passes and a human approves the exact version. Checks head frontmatter, the closing call to action, evidence, links and images.",
+	"author": { "name": "GrowthCast", "url": "https://growthcast.app" },
+	"homepage": "https://growthcast.app",
+	"documentationUrl": "https://github.com/ejwhite7/growthcast-plugins/tree/main/plugins/content-engine#readme",
+	"supportUrl": "https://growthcast.app/support",
+	"privacyPolicyUrl": "https://growthcast.app/privacy",
+	"termsOfServiceUrl": "https://growthcast.app/terms",
+	"license": "MIT",
+	"keywords": ["marketing", "content", "seo", "blog", "editorial", "qa"],
+	"repository": "https://github.com/ejwhite7/growthcast-plugins"
+}
