@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+- New commands for working from chat: `/product-release-checklist:new` starts a launch and runs the kickoff intake,
+  `/product-release-checklist:status` shows every launch's progress with overdue and upcoming tasks, and
+  `/product-release-checklist:validate` reports the checks and readiness verdict.
+- Directory listing: `icon` and `documentationUrl` in plugin.json. The README installs from the `ejwhite7/growthcast-plugins`
+  marketplace.
+
 ## 0.8.5
 - Changelog workflow template: the Claude API key is now the placeholder `YOUR_API_KEY`, which you point at an Actions secret in your own repo. The template no longer names or reads a key variable, and the plugin still reads no credentials.
 

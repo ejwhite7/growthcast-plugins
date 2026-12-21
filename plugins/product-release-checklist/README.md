@@ -5,7 +5,7 @@ with a local studio where you work through each launch and ask Claude to do the 
 
 ## Install
 ```
-/plugin marketplace add ejwhite7/product-release-checklist
+/plugin marketplace add ejwhite7/growthcast-plugins
 /plugin install product-release-checklist@growthcast
 /product-release-checklist:open
 ```
@@ -88,4 +88,8 @@ MIT. See [LICENSE](LICENSE).
 ## Also included
 - Skills: `product-release-checklist` (studio + schema), `launch-kickoff`, `launch-messaging`, `launch-assets`, `launch-readiness`, `launch-measure`, `launch-retro`, `launch-video`, `launch-linear-sync` (Composio → Linear), `changelog-automation` (repo releases → curated marketing-site changelog)
 - Agent: `launch-red-team`
-- Commands: `/product-release-checklist:open`, `/product-release-checklist:share`
+- Commands: `/product-release-checklist:open`, `/product-release-checklist:share`, and from chat without the studio
+  `/product-release-checklist:new` (start a launch and score its tier), `/product-release-checklist:status` (every launch's
+  progress, overdue and upcoming tasks) and `/product-release-checklist:validate` (checks and readiness verdict). Each
+  skill above is also a command, for example `/product-release-checklist:launch-messaging` or
+  `/product-release-checklist:launch-retro`, which run the studio's Ask Claude requests from chat.

@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { request } from "node:http";
 import { join, resolve } from "node:path";
-import { ITEMS, ASSETS, addDays, checks, itemsFor, newLaunch, normalize, progress, readiness, tierOf, weekday } from "../studio/model.mjs";
+import { ITEMS, ASSETS, addDays, checks, itemsFor, newLaunch, normalize, progress, readiness, tierOf, today, weekday } from "../studio/model.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const studio = join(root, "tools/studio.mjs");
@@ -231,9 +231,12 @@ test("dependencies: every default names real items, has no loop, and is never du
 			assert.ok(itemById[p].due <= itemById[id].due, `${p} (${itemById[p].due}) is due after ${id} (${itemById[id].due})`);
 		}
 	}
-	const { launch } = normalize({ id: "l_d", name: "D", t0: "2026-11-17" });
+	// checks() also flags overdue items against today's date, so the launch sits far enough ahead that none can be
+	// overdue: the earliest item is due weeks before T-0, and weekday snapping moves a date by a day or two at most.
+	const lead = Math.max(0, ...ITEMS.map((i) => -i.due)) + 7;
+	const { launch } = normalize({ id: "l_d", name: "D", t0: addDays(today(), lead) });
 	assert.equal(dependencyCycle(launch), null);
-	assert.ok(!checks(launch).some((c) => c.area === "Checklist"), "default dates respect the dependencies");
+	assert.deepEqual(checks(launch).filter((c) => c.area === "Checklist").map((c) => c.text), [], "default dates respect the dependencies");
 	const orphans = ITEMS.filter((i) => !i.after.length && !ITEMS.some((x) => x.after.includes(i.id)));
 	assert.deepEqual(orphans.map((i) => i.id), [], "every item is in the graph");
 });
